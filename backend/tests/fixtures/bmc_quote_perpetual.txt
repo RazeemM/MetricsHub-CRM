@@ -1,0 +1,52 @@
+To approve or reject this request, reply to this email with the word APPROVE, APPROVED, YES, REJECT, REJECTED, or NO in the first line of the email message.
+QUOTE DETAILS
+Opportunity Id 	SFDC-900001 
+Quote Number 	Q900001 
+Quote Name 	Quote for Example Water Corporation 
+Account 	Example Water Corporation 
+Partner Name 	Example Partner Middle East 
+Deal Type 	Indirect 
+
+
+Approvals List
+Step Name	Approval Status	Date	Assigned To	Depends On	Actual Approver	Approver Comments
+Notification to Sales Rep	Notified	08-DEC-2026 	Alex Example		 	Notified - System
+Info - Notified User: Alex Example
+2026-12-08 14:08:41-0600
+Marketzone Products Approval	Assigned	08-DEC-2026 	Sam Example		 	
+
+
+
+Product Details - General Information 
+Revenue Type	Product Name	Support Tier	Product Line	Action	Total Discount	Qty	Start Date	End Date	Total Charge (USD)	ACV	Subprocessor Update Justification
+License	BMC Discovery forDataCenter - ESO : managed asset - server endpoint : Perp	No License	ITOM	NewProduct	100.00 	858	31-DEC-2026	31-DEC-2026	0.00 	USD (USD ) 	-
+Support	BMC Discovery forDataCenter - ESO : managed asset - server endpoint : Perp	Partner Continuous Support (L1)	ITOM	NewProduct	82.84 	858	31-DEC-2026	30-DEC-2029	19,800.20 	USD 6,600.07 (USD 6,600.07) 	-
+License	TSCO for Storage Plus : port : Perp	No License	ITOM	NewProduct	100.00 	60	31-DEC-2026	31-DEC-2026	0.00 	USD (USD ) 	-
+Support	TSCO for Storage Plus : port : Perp	Partner Continuous Support (L1)	ITOM	NewProduct	82.84 	60	31-DEC-2026	30-DEC-2029	2,870.07 	USD 956.69 (USD 956.69) 	-
+License	BMC Discovery for Storage - ESO : managed asset - server endpoint : OPS	Partner Continuous Support (L1)	ITOM	NewProduct	96.32 	416	31-DEC-2026	30-DEC-2029	710.42 	USD 236.81 (USD 236.81) 	-
+License	Sentry Storage Analyzer for TSOM (Port) - MZ : port : Perp	No License	ITOM	NewProduct	100.00 	60	31-DEC-2026	31-DEC-2026	0.00 	USD (USD ) 	-
+Support	Sentry Storage Analyzer for TSOM (Port) - MZ : port : Perp	Partner Continuous Support (L1)	ITOM	NewProduct	82.84 	60	31-DEC-2026	30-DEC-2029	2,689.21 	USD 896.40 (USD 896.40) 	-
+License	Sentry for TrueSight Operations Management - Base License - MZ : enterprise : Perp	No License	ITOM	NewProduct	100.00 	1	31-DEC-2026	31-DEC-2026	0.00 	USD (USD ) 	-
+Support	Sentry for TrueSight Operations Management - Base License - MZ : enterprise : Perp	Partner Continuous Support (L1)	ITOM	NewProduct	82.84 	1	31-DEC-2026	30-DEC-2029	89.69 	USD 29.90 (USD 29.90) 	-
+License	BMC Helix AI Service Management OnPrem - Standard : concurrent user : OPS	Partner Continuous Support (L1)	ITSM	NewProduct	96.32 	30	31-DEC-2026	30-DEC-2029	18,851.66 	USD 6,283.89 (USD 6,283.89) 	-
+License	BMC Helix AI Service Management OnPrem - Standard : concurrent user : OPS	Partner Continuous Support (L1)	ITSM	NewProduct	96.32 	35	31-DEC-2026	30-DEC-2029	21,993.61 	USD 7,331.20 (USD 7,331.20) 	-
+Fees	Reinstatement Fee : Each : Perp	Partner Continuous Support (L1)	ITSM	NewProduct	90.00 	1	31-DEC-2026	31-DEC-2026	10,000.00 	USD (USD ) 	-
+
+Product Details - Additional Pricing Information 
+Revenue Type	Product Name	Product Status	Product Line	Action	List Price (USD)	Recurring Discount%	Total One Time Discount	One Time Discount Reasons	Effective Price (USD)	YORG %
+License	BMC Discovery forDataCenter - ESO : managed asset - server endpoint : Perp	Transition	ITOM	NewProduct	467.00 	82.84 	0.00 		0.00 	%
+Support	BMC Discovery forDataCenter - ESO : managed asset - server endpoint : Perp	Transition	ITOM	NewProduct	6.23 	82.84 	0.00 		0.64 	%
+License	TSCO for Storage Plus : port : Perp	Transition	ITOM	NewProduct	968.00 	82.84 	0.00 		0.00 	%
+Support	TSCO for Storage Plus : port : Perp	Transition	ITOM	NewProduct	12.91 	82.84 	0.00 		1.33 	%
+License	BMC Discovery for Storage - ESO : managed asset - server endpoint : OPS	Transition	ITOM	NewProduct	2.15 	96.32 	0.00 		0.05 	%
+License	Sentry Storage Analyzer for TSOM (Port) - MZ : port : Perp	Transition	ITOM	NewProduct	907.00 	82.84 	0.00 		0.00 	%
+Support	Sentry Storage Analyzer for TSOM (Port) - MZ : port : Perp	Transition	ITOM	NewProduct	12.09 	82.84 	0.00 		1.25 	%
+License	Sentry for TrueSight Operations Management - Base License - MZ : enterprise : Perp	Transition	ITOM	NewProduct	1,815.00 	82.84 	0.00 		0.00 	%
+Support	Sentry for TrueSight Operations Management - Base License - MZ : enterprise : Perp	Transition	ITOM	NewProduct	24.20 	82.84 	0.00 		2.49 	%
+License	BMC Helix AI Service Management OnPrem - Standard : concurrent user : OPS	Generally Available	ITSM	NewProduct	791.12 	96.32 	0.00 		17.46 	%
+License	BMC Helix AI Service Management OnPrem - Standard : concurrent user : OPS	Generally Available	ITSM	NewProduct	791.12 	96.32 	0.00 		17.46 	%
+Fees	Reinstatement Fee : Each : Perp	Generally Available	ITSM	NewProduct	100,000.00 	90.00 	0.00 		10,000.00 	%
+
+TRANSACTION SUMMARY
+Total Perpetual Support Fee 	USD 661,768.86 
+Subscription Start Date 	31-DEC-2026 

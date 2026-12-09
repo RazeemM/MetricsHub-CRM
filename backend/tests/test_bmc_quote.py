@@ -188,3 +188,29 @@ def test_saas_quote_without_brv_erv_columns(client):
     assert p["account"]["id"] == acct["id"] and p["deal_type"] == "new"
     o = client.post("/api/opportunities/bmc-quote", json={"text": SAAS_QUOTE, "account_id": acct["id"]}).json()
     assert Decimal(o["amount_tcv"]) == Decimal("14376.96") and o["term_months"] == 36
+
+
+PERPETUAL_QUOTE = (Path(__file__).parent / "fixtures" / "bmc_quote_perpetual.txt").read_text(encoding="utf-8")
+
+
+def test_perpetual_quote_license_and_support_lines(client):
+    # " : Perp" products have a License line (no ACV, often 0.00) and a Support line of the same name; Storage Plus
+    # (TSCO / BHCO) is a Sentry product; the pricing rows pair with the general rows in order
+    q = parse(PERPETUAL_QUOTE)
+    assert len(q.lines) == 12 and q.lines[-1].revenue_type == "Fees"
+    names = [(ln.revenue_type, ln.name) for ln in q.sentry_lines]
+    assert names == [(rev, name) for name in ("TSCO for Storage Plus : port : Perp",
+                                              "Sentry Storage Analyzer for TSOM (Port) - MZ : port : Perp",
+                                              "Sentry for TrueSight Operations Management - Base License - MZ : "
+                                              "enterprise : Perp") for rev in ("License", "Support")]
+    lic, sup = q.sentry_lines[:2]
+    assert (lic.list_price, lic.total_charge, lic.perpetual_licence) == (Decimal("968.00"), Decimal("0.00"), True)
+    assert (sup.list_price, sup.total_charge, sup.term_months) == (Decimal("12.91"), Decimal("2870.07"), 36)
+    assert [ln.quantity for ln in q.lines if "Service Management" in ln.name] == [30, 35]
+
+    acct = client.post("/api/accounts", json={"name": "Example Water Corporation", "account_type": "customer"}).json()
+    o = client.post("/api/opportunities/bmc-quote", json={"text": PERPETUAL_QUOTE, "account_id": acct["id"]}).json()
+    assert len(o["line_items"]) == 6 and Decimal(o["amount_tcv"]) == Decimal("5648.97")
+    lic_line, sup_line = o["line_items"][:2]
+    assert lic_line["billing_type"] == "one_time" and Decimal(lic_line["line_total"]) == 0
+    assert sup_line["billing_type"] == "recurring" and Decimal(sup_line["line_total"]) == Decimal("2870.07")

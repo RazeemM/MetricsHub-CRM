@@ -87,12 +87,14 @@ def _money(cur: str, value: Decimal) -> str:
 def _line(ln: bmc_quote.QuoteLine) -> LineItemIn:
     """Worth the line's total charge (after all discounts, over its term); the quantity, list price and recurring
     discount are kept with it for reference."""
+    billing = "one_time" if ln.perpetual_licence else "recurring"
+    term = None if ln.perpetual_licence else ln.term_months
     if ln.priced:
         return LineItemIn(name=ln.name[:200], description=ln.description(), quantity=ln.quantity,
-                          unit_price=ln.list_price, discount_pct=ln.recurring_discount, billing_type="recurring",
-                          term_months=ln.term_months, fixed_total=ln.total_charge)
+                          unit_price=ln.list_price, discount_pct=ln.recurring_discount, billing_type=billing,
+                          term_months=term, fixed_total=ln.total_charge)
     return LineItemIn(name=ln.name[:200], description=ln.description(), quantity=1, unit_price=ln.total_charge,
-                      billing_type="recurring", unit="deal_total", term_months=ln.term_months)
+                      billing_type=billing, unit="deal_total", term_months=term)
 
 
 @router.post("/preview")

@@ -34,21 +34,25 @@ SENTRY_PRODUCTS = [
     "BHCO for Storage Plus : asset - average port : SaaS",
     "Sentry Bundle for BMC Helix Continuous Optimization - MZ : resource unit : SaaS",
     "Sentry Bundle for BMC Helix Operations Management - MZ : resource unit : SaaS",
+    "TSCO for Storage Plus : port : Perp",
+    "Sentry Storage Analyzer for TSOM (Port) - MZ : port : Perp",
 ]
+# Storage Plus (TrueSight / BMC Helix Capacity Optimization for Storage Plus, TSCO / BHCO) is a Sentry product
+SENTRY_WORDS = ("sentry", "storage plus")
 
-REVENUE = r"(?:Term License|License|Subscription|SaaS|Support|Maintenance|Services?)"
+REVENUE = r"(?:Term License|License|Subscription|SaaS|Support|Maintenance|Services?|Fees?)"
 DATE = r"\d{1,2}-[A-Za-z]{3}-\d{4}"
 # a name or text cell never runs over a date or a column header ("Support Tier" in the header is not a row)
 NO_DATE = rf"(?:(?!{DATE}|\bQty\b|Start Date|Total Charge|List Price|Product Line|Product Status).)"
 MONEY = r"-?[\d,]*\d\.\d{2}"
 NUM = r"-?[\d,]*\d(?:\.\d+)?"
-# the name ends with its licence model: "... : OPS", "... : SaaS"
-NAME = rf"(?P<name>[A-Za-z0-9(]{NO_DATE}{{2,240}}? : (?:OPS|SaaS|SAAS|[A-Z]{{2,6}}))"
+# the name ends with its licence model: "... : OPS", "... : SaaS", "... : Perp" (perpetual: a License and a Support line)
+NAME = rf"(?P<name>[A-Za-z0-9(]{NO_DATE}{{2,240}}? : (?:OPS|SaaS|SAAS|Perp|PERP|Term|[A-Z]{{2,6}}))"
 
 GENERAL = re.compile(
     rf"\b(?P<rev>{REVENUE}) {NAME} (?P<mid>{NO_DATE}{{0,120}}?) ?(?P<disc>{NUM}) (?P<qty>{NUM}) "
     rf"(?P<start>{DATE}) (?P<end>{DATE}) (?:(?P<brv>{MONEY}) (?P<erv>{MONEY}) )?(?P<charge>{MONEY}) "
-    rf"(?P<cur>[A-Z]{{3}}) ?(?P<acv>{MONEY})")
+    rf"(?P<cur>[A-Z]{{3}}) ?(?P<acv>{MONEY})?")  # no ACV on a perpetual licence's own line: "USD (USD )"
 PRICING = re.compile(
     rf"\b(?P<rev>{REVENUE}) {NAME} (?P<mid>[^\d]{{0,80}}?) ?(?P<list>{MONEY}) (?P<disc>{NUM}) (?P<otd>{MONEY}) "
     rf"(?:(?P<reason>[^\d]{{1,160}}?) )?(?:(?P<brvu>{MONEY}) (?P<ervu>{MONEY}) )?(?P<eff>{MONEY}) (?:(?P<yorg>{NUM}) ?)?%")
@@ -73,7 +77,7 @@ SENTRY_KEYS = {norm(n) for n in SENTRY_PRODUCTS}
 
 
 def is_sentry(name: str) -> bool:
-    return norm(name) in SENTRY_KEYS or "sentry" in name.lower()
+    return norm(name) in SENTRY_KEYS or any(w in name.lower() for w in SENTRY_WORDS)
 
 
 def _dec(s: str | None) -> Decimal:
@@ -112,6 +116,11 @@ class QuoteLine:
     def priced(self) -> bool:
         """The pricing table gave this line a list price and a recurring discount."""
         return self.list_price is not None and self.recurring_discount is not None and self.quantity > 0
+
+    @property
+    def perpetual_licence(self) -> bool:
+        """The licence line of a perpetual product (" : Perp"): bought once; its maintenance is the Support line."""
+        return self.revenue_type.lower() == "license" and self.name.lower().endswith(": perp")
 
     @property
     def action(self) -> str:
@@ -179,7 +188,9 @@ def _split_mid(mid: str) -> tuple[str | None, str]:
 
 def parse(text: str) -> ParsedQuote:
     flat = re.sub(r"\s+", " ", text or "")
-    lines: dict[str, QuoteLine] = {}
+    # the pricing table repeats the general table's rows in the same order; a perpetual product has a License and a
+    # Support row of the same name, and a product can appear several times: rows are paired in order per type and name
+    lines: dict[tuple[str, str], list[QuoteLine]] = {}
     order: list[QuoteLine] = []
     for m in GENERAL.finditer(flat):
         name = m["name"].strip()
@@ -191,13 +202,14 @@ def parse(text: str) -> ParsedQuote:
         if ln.end < ln.start:
             raise QuoteError(f"{name}: the end date is before the start date")
         order.append(ln)
-        lines.setdefault(norm(name), ln)
+        lines.setdefault((ln.revenue_type.lower(), norm(name)), []).append(ln)
     if not order:
         raise QuoteError("No product lines found. Copy the whole quote, including the \"Product Details - General "
                          "Information\" table with its quantities, dates and charges.")
     for m in PRICING.finditer(flat):
-        ln = lines.get(norm(m["name"]))
-        if ln and ln.list_price is None:
+        waiting = lines.get((m["rev"].lower(), norm(m["name"]))) or []
+        ln = next((x for x in waiting if x.list_price is None), None)
+        if ln:
             ln.status, _ = _split_mid(m["mid"].strip())
             ln.list_price, ln.effective_price = _dec(m["list"]), _dec(m["eff"])
             ln.recurring_discount = _dec(m["disc"])
