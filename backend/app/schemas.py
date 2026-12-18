@@ -406,6 +406,7 @@ class ActivityBase(BaseModel):
     account_id: int | None = None
     contact_id: int | None = None
     opportunity_id: int | None = None
+    inquiry_id: int | None = None
 
 
 class ActivityCreate(ActivityBase):

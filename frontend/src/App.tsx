@@ -7,6 +7,8 @@ import AccountDetail from './pages/AccountDetail'
 import Accounts from './pages/Accounts'
 import ContactDetail from './pages/ContactDetail'
 import Contacts from './pages/Contacts'
+import CurrentActivities from './pages/CurrentActivities'
+import CurrentActivityDetail from './pages/CurrentActivityDetail'
 import Campaigns, { CampaignDetail } from './pages/Campaigns'
 import Dashboard from './pages/Dashboard'
 import Help from './pages/Help'
@@ -59,6 +61,8 @@ export default function App() {
         <Route path="/opportunities/new" element={<OpportunityEdit />} />
         <Route path="/opportunities/:id" element={<OpportunityDetail />} />
         <Route path="/opportunities/:id/edit" element={<OpportunityEdit />} />
+        <Route path="/current-activities" element={<CurrentActivities />} />
+        <Route path="/current-activities/:id" element={<CurrentActivityDetail />} />
         <Route path="/accounts" element={<Accounts />} />
         <Route path="/accounts/:id" element={<AccountDetail />} />
         <Route path="/contacts" element={<Contacts />} />

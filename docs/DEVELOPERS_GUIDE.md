@@ -145,8 +145,9 @@ docs/                      this guide
 | `opportunities.py` | Opportunities, line items, stage changes, price preview |
 | `bmc_quotes.py` | "Paste BMC quote" import |
 | `quotes.py` | Quotes, PDFs, quote templates, emailing quotes |
-| `activities.py` | Notes, calls, meetings, tasks |
-| `dashboard.py`, `insights.py`, `views.py` | Dashboard, Insights, saved views |
+| `activities.py` | Notes, calls, meetings, tasks (linked to an account, contact, opportunity or current activity) |
+| `inquiries.py` | Current activities: queries, RFIs and requests that are not deals (`Inquiry` model), summary counts, convert to an opportunity |
+| `dashboard.py`, `insights.py`, `views.py` | Dashboard (including `/whats-new`, the activity feed), Insights, saved views |
 | `imports.py` | Excel/CSV import and export, Freshsales and BMC Helix migrations |
 | `entitlements.py` | Licences, MarketZone import, lapsed licences, renewal opportunities, notifications |
 | `email.py`, `compose.py`, `mail_connect.py` | Mail settings and tests, templates, campaigns, writing an email, Microsoft 365 connection and sender |

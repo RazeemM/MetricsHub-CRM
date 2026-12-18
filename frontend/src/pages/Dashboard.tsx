@@ -7,6 +7,7 @@ import { useAuth } from '../auth'
 import { PageHeader } from '../components/common'
 import { InfoTip, Stat } from '../components/ui'
 import { LicenceCharts } from '../components/LicenceCharts'
+import { WhatsNew } from '../components/WhatsNew'
 import { useBrands } from '../hooks'
 import { fmtDate, money } from '../labels'
 
@@ -95,6 +96,7 @@ export default function Dashboard() {
               {s.win_rate_12m}%
             </Stat>
           </SimpleGrid>
+          <WhatsNew brandId={brandId} />
           <Grid>
             <Grid.Col span={{ base: 12, md: 6 }}>
               <Card withBorder h="100%">

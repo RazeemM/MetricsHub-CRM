@@ -180,5 +180,35 @@ export interface Activity {
   account_id: number | null
   contact_id: number | null
   opportunity_id: number | null
+  inquiry_id?: number | null
   created_at: string
+}
+
+/** A "current activity": a query, RFI, RFP or request that is not (yet) a deal. */
+export interface Inquiry {
+  id: number
+  title: string
+  kind: string
+  status: string
+  priority: 'low' | 'normal' | 'high'
+  channel: string | null
+  brand_id: number | null
+  brand: Ref | null
+  account_id: number | null
+  account: Ref | null
+  contact_id: number | null
+  contact: { id: number; full_name: string; email: string | null } | null
+  referring_platform_id: number | null
+  referring_platform: Ref | null
+  owner_id: number | null
+  owner: UserRef | null
+  received_on: string
+  due_on: string | null
+  description: string | null
+  outcome: string | null
+  closed_at: string | null
+  opportunity_id: number | null
+  created_at: string
+  updated_at: string
+  overdue: boolean
 }

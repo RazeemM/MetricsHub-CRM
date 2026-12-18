@@ -60,6 +60,43 @@ export const CHANNELS: Record<string, string> = {
   reseller: 'Reseller',
 }
 
+export const INQUIRY_KINDS: Record<string, string> = {
+  query: 'Query',
+  rfi: 'RFI',
+  rfp: 'RFP / tender',
+  technical: 'Technical question',
+  pricing: 'Pricing request',
+  partner: 'Partner request',
+  other: 'Other',
+}
+export const INQUIRY_STATUSES: Record<string, string> = {
+  open: 'Open',
+  in_progress: 'In progress',
+  waiting: 'Waiting on them',
+  answered: 'Answered',
+  closed: 'Closed',
+  converted: 'Converted to deal',
+}
+export const INQUIRY_STATUS_COLORS: Record<string, string> = {
+  open: 'blue',
+  in_progress: 'violet',
+  waiting: 'yellow',
+  answered: 'green',
+  closed: 'gray',
+  converted: 'teal',
+}
+export const INQUIRY_DONE = ['answered', 'closed', 'converted']
+export const PRIORITIES: Record<string, string> = { high: 'High', normal: 'Normal', low: 'Low' }
+export const INQUIRY_CHANNELS: Record<string, string> = {
+  email: 'Email',
+  phone: 'Phone',
+  website: 'Website',
+  platform: 'Platform account manager',
+  partner: 'Partner / reseller',
+  event: 'Event',
+  other: 'Other',
+}
+
 export const toOptions = (m: Record<string, string>) => Object.entries(m).map(([value, label]) => ({ value, label }))
 
 export function money(value: string | number | null | undefined, currency = 'USD') {

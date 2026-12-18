@@ -283,7 +283,41 @@ class Activity(TimestampMixin, Base):
     account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
     contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"), index=True)
     opportunity_id: Mapped[int | None] = mapped_column(ForeignKey("opportunities.id", ondelete="CASCADE"), index=True)
+    inquiry_id: Mapped[int | None] = mapped_column(ForeignKey("inquiries.id", ondelete="CASCADE"), index=True)
     owner: Mapped[User | None] = relationship(foreign_keys=[owner_id])
+
+
+class Inquiry(TimestampMixin, Base):
+    """A "current activity": a query, RFI, RFP or request that is being worked on but is not (yet) a deal.
+
+    It can be converted into an opportunity when it turns into real business (opportunity_id is then set)."""
+
+    __tablename__ = "inquiries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(20), default="query", index=True)  # enums.InquiryKind
+    status: Mapped[str] = mapped_column(String(20), default="open", index=True)  # enums.InquiryStatus
+    priority: Mapped[str] = mapped_column(String(10), default="normal")  # low, normal, high
+    channel: Mapped[str | None] = mapped_column(String(20))  # enums.InquiryChannel: how it reached us
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("brands.id"))
+    account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"), index=True)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), index=True)
+    referring_platform_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"))
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    received_on: Mapped[dt.date] = mapped_column(Date, server_default=func.current_date())
+    due_on: Mapped[dt.date | None] = mapped_column(Date)
+    description: Mapped[str | None] = mapped_column(Text)
+    outcome: Mapped[str | None] = mapped_column(Text)  # the answer given, or why it was closed
+    closed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    opportunity_id: Mapped[int | None] = mapped_column(ForeignKey("opportunities.id", ondelete="SET NULL"))
+
+    brand: Mapped[Brand | None] = relationship()
+    account: Mapped[Account | None] = relationship(foreign_keys=[account_id])
+    contact: Mapped[Contact | None] = relationship()
+    referring_platform: Mapped[Account | None] = relationship(foreign_keys=[referring_platform_id])
+    owner: Mapped[User | None] = relationship(foreign_keys=[owner_id])
+    opportunity: Mapped[Opportunity | None] = relationship()
 
 
 class ImportJob(Base):

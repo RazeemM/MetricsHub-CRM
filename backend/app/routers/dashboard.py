@@ -3,13 +3,15 @@ import re
 from collections import defaultdict
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session, aliased, selectinload
 
 from ..db import get_db
 from ..entitlements import holdings
-from ..models import Account, Activity, Brand, Contact, Entitlement, Opportunity, Stage, User
+from ..models import (
+    Account, Activity, Brand, Contact, Entitlement, Inquiry, Opportunity, Quote, Stage, StageHistory, User,
+)
 from ..regions import REGIONS, region_of
 from ..security import get_current_user
 
@@ -241,4 +243,174 @@ def licence_analytics(period: str = "all", granularity: str = "year", db: Sessio
         "invoiced_vs_fee": [{"year": y, **money[y]} for y in years4],
         "lines_missing_fee": missing_fee,
         "fees_excluded": sorted(implausible, key=lambda x: -x["fee"]),
+    }
+
+
+# ---------------- What's new: what changed recently, for the dashboard ----------------
+def _whats_new_amounts(rows) -> list[dict]:
+    """[(currency, amount)] -> one total per currency (never added across currencies)."""
+    totals: dict[str, Decimal] = defaultdict(Decimal)
+    for cur, amount in rows:
+        totals[cur] += amount or 0
+    return [{"currency": c, "amount": a} for c, a in sorted(totals.items())]
+
+
+@router.get("/whats-new")
+def whats_new(days: int = Query(30, ge=1, le=365), brand_id: int | None = None,
+              limit: int = Query(60, ge=10, le=300), db: Session = Depends(get_db),
+              _: User = Depends(get_current_user)):
+    """Everything that happened in the last `days`: counts for the headline chips, the biggest new deals, and one
+    feed of events (new deals, stage moves, quotes, activities, current activities, new accounts and contacts).
+
+    The brand filter applies to deals, quotes, current activities and the activities logged on them; accounts and
+    contacts are shared by both brands and are always shown."""
+    since = dt.datetime.now(dt.UTC) - dt.timedelta(days=days)
+    users = {u.id: u.full_name for u in db.scalars(select(User))}
+    events: list[dict] = []
+
+    def ev(kind: str, at, title: str, link: str | None, detail: str | None = None, user_id: int | None = None,
+           **extra):
+        events.append({"kind": kind, "at": at, "title": title, "detail": detail, "link": link,
+                       "user": users.get(user_id) if user_id else None, **extra})
+
+    def opp_scope(stmt):
+        return stmt.where(Opportunity.brand_id == brand_id) if brand_id else stmt
+
+    # --- new opportunities
+    new_opps = db.scalars(opp_scope(select(Opportunity).options(selectinload(Opportunity.account),
+                                                                 selectinload(Opportunity.brand),
+                                                                 selectinload(Opportunity.stage))
+                                    .where(Opportunity.created_at >= since))
+                          .order_by(Opportunity.created_at.desc())).all()
+    for o in new_opps[:limit]:
+        ev("opportunity_created", o.created_at, o.title, f"/opportunities/{o.id}",
+           f"{o.account.name} · {o.brand.name} · {o.stage.name}", o.owner_id,
+           amount=o.amount_tcv, currency=o.currency)
+
+    # --- stage changes (creation is not a move), won and lost
+    from_stage = aliased(Stage)
+    to_stage = aliased(Stage)
+    moves = db.execute(opp_scope(
+        select(StageHistory, Opportunity, from_stage.name, to_stage.name, to_stage.kind)
+        .join(Opportunity, StageHistory.opportunity_id == Opportunity.id)
+        .join(from_stage, StageHistory.from_stage_id == from_stage.id)
+        .join(to_stage, StageHistory.to_stage_id == to_stage.id)
+        .where(StageHistory.changed_at >= since)).order_by(StageHistory.changed_at.desc())).all()
+    stage_counts = {"moved": 0, "won": 0, "lost": 0}
+    won_amounts, lost_amounts = [], []
+    for h, o, f_name, t_name, t_kind in moves:
+        key = t_kind if t_kind in ("won", "lost") else "moved"
+        stage_counts[key] += 1
+        if key == "won":
+            won_amounts.append((o.currency, o.amount_tcv))
+        elif key == "lost":
+            lost_amounts.append((o.currency, o.amount_tcv))
+        if sum(stage_counts.values()) <= limit:
+            ev("stage_changed", h.changed_at, o.title, f"/opportunities/{o.id}", f"{f_name} → {t_name}",
+               h.changed_by_id, outcome=key, amount=o.amount_tcv, currency=o.currency)
+
+    # --- quotes
+    quotes_q = select(Quote, Opportunity.title).join(Opportunity, Quote.opportunity_id == Opportunity.id) \
+        .where(Quote.created_at >= since)
+    if brand_id:
+        quotes_q = quotes_q.where(Quote.brand_id == brand_id)
+    quotes = db.execute(quotes_q.order_by(Quote.created_at.desc())).all()
+    for q, title in quotes[:limit]:
+        number = q.number if q.version == 1 else f"{q.number} v{q.version}"
+        ev("quote_created", q.created_at, f"Quote {number}", f"/opportunities/{q.opportunity_id}", title,
+           q.created_by_id, amount=q.amount_tcv, currency=q.currency)
+
+    # --- current activities (queries, RFIs...) opened and closed
+    inq_q = select(Inquiry).options(selectinload(Inquiry.account)).where(
+        (Inquiry.created_at >= since) | (Inquiry.closed_at >= since))
+    if brand_id:
+        inq_q = inq_q.where(Inquiry.brand_id == brand_id)
+    inquiries = db.scalars(inq_q).all()
+    inq_counts = {"opened": 0, "closed": 0, "converted": 0}
+    for i in inquiries:
+        where = i.account.name if i.account else None
+        kind = i.kind.upper() if i.kind in ("rfi", "rfp") else i.kind.capitalize()
+        if i.created_at >= since:
+            inq_counts["opened"] += 1
+            ev("inquiry_opened", i.created_at, i.title, f"/current-activities/{i.id}",
+               " · ".join(x for x in (kind, where) if x), i.created_by_id or i.owner_id)
+        if i.closed_at and i.closed_at >= since:
+            key = "converted" if i.status == "converted" else "closed"
+            inq_counts[key] += 1
+            if key == "converted":
+                link, detail = f"/opportunities/{i.opportunity_id}", "Converted to an opportunity"
+            else:
+                link, detail = f"/current-activities/{i.id}", " · ".join(x for x in (i.status.capitalize(), where) if x)
+            ev("inquiry_closed", i.closed_at, i.title, link, detail, i.owner_id, outcome=key)
+
+    # --- activities logged (notes, calls, meetings, emails) and tasks completed
+    act_q = select(Activity).where((Activity.created_at >= since) | (Activity.completed_at >= since))
+    if brand_id:
+        brand_opps = select(Opportunity.id).where(Opportunity.brand_id == brand_id)
+        brand_inqs = select(Inquiry.id).where(Inquiry.brand_id == brand_id)
+        act_q = act_q.where(Activity.opportunity_id.in_(brand_opps) | Activity.inquiry_id.in_(brand_inqs))
+    acts = db.scalars(act_q.order_by(Activity.created_at.desc())).all()
+    def names(id_col, name_col, ids):
+        return dict(db.execute(select(id_col, name_col).where(id_col.in_(ids))).all()) if ids else {}
+
+    acc_names = names(Account.id, Account.name, {a.account_id for a in acts if a.account_id})
+    opp_names = names(Opportunity.id, Opportunity.title, {a.opportunity_id for a in acts if a.opportunity_id})
+    inq_names = names(Inquiry.id, Inquiry.title, {a.inquiry_id for a in acts if a.inquiry_id})
+    con_ids = {a.contact_id for a in acts if a.contact_id}
+    con_names = {c.id: c.full_name for c in db.scalars(select(Contact).where(Contact.id.in_(con_ids)))} if con_ids else {}
+    act_counts: dict[str, int] = defaultdict(int)
+    for a in acts:
+        target, link = None, None
+        if a.opportunity_id:
+            target, link = opp_names.get(a.opportunity_id), f"/opportunities/{a.opportunity_id}"
+        elif a.inquiry_id:
+            target, link = inq_names.get(a.inquiry_id), f"/current-activities/{a.inquiry_id}"
+        elif a.contact_id:
+            target, link = con_names.get(a.contact_id), f"/contacts/{a.contact_id}"
+        elif a.account_id:
+            target, link = acc_names.get(a.account_id), f"/accounts/{a.account_id}"
+        if a.type == "task":
+            if a.completed_at and a.completed_at >= since:
+                act_counts["task_done"] += 1
+                ev("task_done", a.completed_at, a.subject, link, target, a.owner_id)
+            continue  # an open task is a to-do, not news
+        if a.created_at >= since:
+            act_counts[a.type] += 1
+            ev("activity", a.created_at, a.subject, link, target, a.created_by_id or a.owner_id, activity_type=a.type)
+
+    # --- new accounts and contacts (imports can add many: count them all, list the latest)
+    new_accounts = db.scalars(select(Account).where(Account.created_at >= since)
+                              .order_by(Account.created_at.desc())).all()
+    for a in new_accounts[:limit]:
+        ev("account_created", a.created_at, a.name, f"/accounts/{a.id}",
+           " · ".join(x for x in (a.account_type.replace("_", " ").capitalize(), a.country) if x), a.owner_id)
+    contacts_total = db.scalar(select(func.count()).select_from(Contact).where(Contact.created_at >= since)) or 0
+    for c in db.scalars(select(Contact).options(selectinload(Contact.account)).where(Contact.created_at >= since)
+                        .order_by(Contact.created_at.desc()).limit(limit)):
+        ev("contact_created", c.created_at, c.full_name, f"/contacts/{c.id}",
+           " · ".join(x for x in (c.job_title, c.account.name if c.account else None) if x), c.owner_id)
+
+    events.sort(key=lambda e: e["at"], reverse=True)
+    biggest = sorted(new_opps, key=lambda o: o.amount_tcv or 0, reverse=True)[:8]
+    return {
+        "days": days,
+        "since": since,
+        "counts": {
+            "new_opportunities": len(new_opps),
+            "new_opportunities_value": _whats_new_amounts((o.currency, o.amount_tcv) for o in new_opps),
+            "won": stage_counts["won"], "won_value": _whats_new_amounts(won_amounts),
+            "lost": stage_counts["lost"], "lost_value": _whats_new_amounts(lost_amounts),
+            "stage_moves": stage_counts["moved"],
+            "quotes": len(quotes),
+            "activities": sum(v for k, v in act_counts.items() if k != "task_done"),
+            "activities_by_type": dict(act_counts),
+            "inquiries_opened": inq_counts["opened"], "inquiries_closed": inq_counts["closed"],
+            "inquiries_converted": inq_counts["converted"],
+            "new_accounts": len(new_accounts), "new_contacts": contacts_total,
+        },
+        "new_opportunities": [{"id": o.id, "title": o.title, "account": o.account.name, "brand": o.brand.name,
+                               "stage": o.stage.name, "amount": o.amount_tcv, "currency": o.currency,
+                               "owner": users.get(o.owner_id), "created_at": o.created_at} for o in biggest],
+        "events": events[:limit],
+        "truncated": len(events) > limit,
     }

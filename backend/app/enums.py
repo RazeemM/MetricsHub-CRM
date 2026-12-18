@@ -102,3 +102,41 @@ class ActivityType(StrEnum):
     call = "call"
     meeting = "meeting"
     email = "email"
+
+
+class InquiryKind(StrEnum):
+    query = "query"
+    rfi = "rfi"
+    rfp = "rfp"
+    technical = "technical"
+    pricing = "pricing"
+    partner = "partner"
+    other = "other"
+
+
+class InquiryStatus(StrEnum):
+    open = "open"
+    in_progress = "in_progress"
+    waiting = "waiting"  # on the customer or partner
+    answered = "answered"
+    closed = "closed"
+    converted = "converted"  # became an opportunity
+
+
+INQUIRY_DONE = ("answered", "closed", "converted")
+
+
+class InquiryPriority(StrEnum):
+    low = "low"
+    normal = "normal"
+    high = "high"
+
+
+class InquiryChannel(StrEnum):
+    email = "email"
+    phone = "phone"
+    website = "website"
+    platform = "platform"  # BMC, Datadog... account manager
+    partner = "partner"
+    event = "event"
+    other = "other"

@@ -11,7 +11,7 @@ import type { Activity, Page } from '../types'
 
 const ICONS = { note: IconNote, task: IconChecklist, call: IconPhone, meeting: IconCalendarEvent, email: IconMail }
 
-type Link = { account_id?: number; contact_id?: number; opportunity_id?: number }
+type Link = { account_id?: number; contact_id?: number; opportunity_id?: number; inquiry_id?: number }
 
 export function Activities({ link }: { link: Link }) {
   const { canWrite } = useAuth()
@@ -25,7 +25,7 @@ export function Activities({ link }: { link: Link }) {
   const create = useApiMutation(
     () => api('/activities', { method: 'POST', body: { ...link, type, subject, body: body || null, due_at: due?.toISOString() ?? null } }),
     {
-      invalidate: [['activities'], ['dashboard']],
+      invalidate: [['activities'], ['dashboard'], ['whats-new']],
       onSuccess: () => {
         setSubject('')
         setBody('')

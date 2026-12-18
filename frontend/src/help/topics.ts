@@ -26,7 +26,7 @@ The CRM tracks the accounts, people and deals of **MetricsHub** and **Sentry Sof
 
 ## Finding your way around
 
-- **The menu** on the left: [Dashboard](/), [Pipeline](/pipeline), [Insights](/insights), [Opportunities](/opportunities), [Accounts](/accounts), [Contacts](/contacts), [Products & pricing](/products), [Quote templates](/quote-templates), **Marketing**, [Import / export](/import), and for administrators [Users](/users) and [System status](/system).
+- **The menu** on the left: [Dashboard](/), [Pipeline](/pipeline), [Insights](/insights), [Opportunities](/opportunities), [Current activities](/current-activities), [Accounts](/accounts), [Contacts](/contacts), [Products & pricing](/products), [Quote templates](/quote-templates), **Marketing**, [Import / export](/import), and for administrators [Users](/users) and [System status](/system).
 - **Search** at the top finds accounts, contacts and deals by name, email (also an earlier address) or domain. Accounts show their licences and next renewal right in the results.
 - **The bell** lists your notifications: licence renewals coming up, website form submissions, and similar.
 - **The moon/sun** switches between dark and light mode.
@@ -222,6 +222,31 @@ Every account, contact and opportunity has a **timeline**. Add a **note**, **tas
 > Write notes for the colleague who will pick up the account after you: who you spoke to, what they need, what was agreed, what happens next.
 `,
   },
+  {
+    id: 'current-activities',
+    group: 'Selling',
+    title: 'Current activities (queries and RFIs)',
+    summary: 'Track questions, RFIs and requests that are not (yet) a deal.',
+    body: `
+[Current activities](/current-activities) is where you log anything a customer, prospect or partner asks that is not a real opportunity yet: a technical question, a pricing query, an RFI or RFP, a partner request. It keeps them visible until they are answered, without putting fake deals in the pipeline.
+
+Each one has a **type** (query, RFI, RFP, technical, pricing, partner, other), a **status**, a **priority**, an **owner**, how it **came in** (email, phone, website, a platform such as BMC Helix, a partner, an event) and an optional **answer by** date. Link it to an account and contact where you can.
+
+| Status | Means |
+|---|---|
+| **Open** | New, nobody has picked it up. |
+| **In progress** | Someone is working on the answer. |
+| **Waiting** | Waiting on the customer, a partner or R&D. |
+| **Answered** / **Closed** | Done. Write the answer or outcome so the next person can find it. |
+| **Converted to deal** | It turned into an opportunity (see below). |
+
+- The list shows open ones first, by priority and answer-by date. Overdue ones are in red. Use **Mine only** to see yours.
+- Each one has a **timeline**: notes, calls, emails and tasks, as on an opportunity.
+- **Convert to opportunity** creates a deal in the first stage of *New Business* with the same account, contact, owner and platform, and links the two. Add products and value on the opportunity.
+
+> Log every RFI, even a small one: the [Dashboard](/) *What's new* panel and the counts here show how much non-deal work the team handles.
+`,
+  },
 
   // ------------------------------------------------------------------ Customers and licences
   {
@@ -289,6 +314,7 @@ The [Dashboard](/) shows, for all brands or the one you pick:
 - **Open pipeline** and **weighted pipeline**, per currency.
 - **Won this quarter** and the **12-month win rate** (won ÷ won or lost).
 - Open pipeline **by stage** and **by referring platform**.
+- **What's new** over the last 7, 30 or 90 days: new opportunities (largest first), deals won and lost, stage moves, quotes, activities and completed tasks, [current activities](help:current-activities) opened and closed, and new accounts and contacts. The feed can be filtered and each line opens the record.
 - **Deals closing in the next 30 days**, including overdue ones, and **your open tasks**.
 - **Licences:** products, revenue by region and country, active customers per period, invoiced vs paid to Sentry, and lapsed licences to resolve. Each chart has a *Table* switch with the exact figures.
 
