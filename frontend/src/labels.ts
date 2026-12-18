@@ -69,6 +69,16 @@ export const INQUIRY_KINDS: Record<string, string> = {
   partner: 'Partner request',
   other: 'Other',
 }
+/** for counts: "1 query", "3 queries" */
+export const INQUIRY_KIND_COUNTS: Record<string, [string, string]> = {
+  query: ['query', 'queries'],
+  rfi: ['RFI', 'RFIs'],
+  rfp: ['RFP / tender', 'RFPs / tenders'],
+  technical: ['technical question', 'technical questions'],
+  pricing: ['pricing request', 'pricing requests'],
+  partner: ['partner request', 'partner requests'],
+  other: ['other', 'other'],
+}
 export const INQUIRY_STATUSES: Record<string, string> = {
   open: 'Open',
   in_progress: 'In progress',

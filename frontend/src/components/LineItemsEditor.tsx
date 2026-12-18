@@ -341,6 +341,7 @@ function NewProductModal({ name, brandId, onClose, onCreated }: { name: string |
       <form
         onSubmit={(e) => {
           e.preventDefault()
+          e.stopPropagation() // opened from inside the opportunity form: don't submit that one too
           save.mutate(v)
         }}
       >

@@ -135,8 +135,8 @@ def _track_status(i: Inquiry, old_status: str | None) -> None:
 def list_inquiries(
     status: str = Query("open", description="open (not answered/closed/converted), done, all, or one status"),
     q: str | None = None, kind: list[str] | None = Query(None), owner_id: int | None = None,
-    brand_id: int | None = None, account_id: int | None = None, mine: bool = False,
-    page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500),
+    brand_id: int | None = None, account_id: int | None = None, referring_platform_id: int | None = None,
+    mine: bool = False, page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500),
     db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ):
     stmt = select(Inquiry).options(*LOAD)
@@ -156,7 +156,8 @@ def list_inquiries(
         stmt = stmt.where(Inquiry.kind.in_(kind))
     if mine:
         owner_id = user.id
-    for col, val in ((Inquiry.owner_id, owner_id), (Inquiry.brand_id, brand_id), (Inquiry.account_id, account_id)):
+    for col, val in ((Inquiry.owner_id, owner_id), (Inquiry.brand_id, brand_id), (Inquiry.account_id, account_id),
+                     (Inquiry.referring_platform_id, referring_platform_id)):
         if val:
             stmt = stmt.where(col == val)
     # open work first by urgency (overdue/high first, then due date), then the most recent

@@ -41,6 +41,9 @@ export function AccountFormModal({
   const fields = ['name', 'account_type', 'domain', 'website', 'industry', 'country', 'region', 'city', 'address', 'phone', 'vat_number', 'parent_id', 'owner_id', 'notes'] as const
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
+    // This modal can open from a picker inside another form; React bubbles submit events through portals,
+    // so without this the outer form would be submitted too, before the new record exists.
+    e.stopPropagation()
     const body: Record<string, unknown> = {}
     fields.forEach((f) => (body[f] = v[f] === '' ? null : v[f]))
     save.mutate(body as AccountDraft)
@@ -115,6 +118,9 @@ export function ContactFormModal({
   const fields = ['first_name', 'last_name', 'email', 'phone', 'mobile', 'job_title', 'account_id', 'role', 'lifecycle', 'source', 'brand_id', 'owner_id', 'country', 'linkedin', 'consent_marketing', 'unsubscribed', 'notes'] as const
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
+    // This modal can open from a picker inside another form; React bubbles submit events through portals,
+    // so without this the outer form would be submitted too, before the new record exists.
+    e.stopPropagation()
     const body: Record<string, unknown> = {}
     fields.forEach((f) => (body[f] = v[f] === '' ? null : v[f]))
     save.mutate(body as ContactDraft)

@@ -11,7 +11,7 @@ import { useAuth } from '../auth'
 import { AccountPicker, ContactPicker, PageHeader, Pager, UserPicker } from '../components/common'
 import { Stat } from '../components/ui'
 import { useApiMutation, useBrands } from '../hooks'
-import { fmtDate, INQUIRY_CHANNELS, INQUIRY_KINDS, INQUIRY_STATUS_COLORS, INQUIRY_STATUSES, PRIORITIES, toOptions } from '../labels'
+import { fmtDate, INQUIRY_CHANNELS, INQUIRY_KIND_COUNTS, INQUIRY_KINDS, INQUIRY_STATUS_COLORS, INQUIRY_STATUSES, PRIORITIES, toOptions } from '../labels'
 import type { Inquiry, Page } from '../types'
 
 interface Summary {
@@ -49,7 +49,20 @@ const toDate = (s: string | null | undefined) => (s ? dayjs(s).toDate() : null)
 const fromDate = (d: Date | string | null | undefined) => (d ? dayjs(d).format('YYYY-MM-DD') : null)
 
 /** Create or edit a current activity. */
-export function InquiryFormModal({ opened, onClose, inquiry, onSaved }: { opened: boolean; onClose: () => void; inquiry?: Inquiry | null; onSaved?: (i: Inquiry) => void }) {
+export function InquiryFormModal({
+  opened,
+  onClose,
+  inquiry,
+  defaults,
+  onSaved,
+}: {
+  opened: boolean
+  onClose: () => void
+  inquiry?: Inquiry | null
+  /** prefill for a new one, e.g. the account it is opened from */
+  defaults?: Partial<Pick<Inquiry, 'account_id' | 'account' | 'referring_platform_id' | 'referring_platform'>>
+  onSaved?: (i: Inquiry) => void
+}) {
   const { data: brands } = useBrands()
   const { user } = useAuth()
   const [v, setV] = useState<Draft>({})
@@ -58,8 +71,9 @@ export function InquiryFormModal({ opened, onClose, inquiry, onSaved }: { opened
     setV(
       inquiry
         ? { ...inquiry, received_on: toDate(inquiry.received_on), due_on: toDate(inquiry.due_on) }
-        : { kind: 'query', status: 'open', priority: 'normal', received_on: new Date(), brand_id: user?.brand_id ?? null },
+        : { kind: 'query', status: 'open', priority: 'normal', received_on: new Date(), brand_id: user?.brand_id ?? null, ...defaults },
     )
+    // defaults are read when the modal opens only, so a parent passing a new object each render can't reset the form
   }, [opened, inquiry, user])
   const set = <K extends keyof Draft>(k: K) => (val: Draft[K]) => setV((s) => ({ ...s, [k]: val }))
   const save = useApiMutation(
@@ -105,7 +119,7 @@ export function InquiryFormModal({ opened, onClose, inquiry, onSaved }: { opened
             <Select label="Priority" data={toOptions(PRIORITIES)} value={v.priority ?? 'normal'} onChange={(x) => set('priority')((x ?? 'normal') as Inquiry['priority'])} allowDeselect={false} />
           </SimpleGrid>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            <AccountPicker label="Account" value={v.account_id} initialLabel={inquiry?.account?.name} onChange={set('account_id')} allowCreate />
+            <AccountPicker label="Account" value={v.account_id} initialLabel={(inquiry ?? defaults)?.account?.name} onChange={set('account_id')} allowCreate />
             <ContactPicker label="Contact" value={v.contact_id} accountId={v.account_id ?? undefined} initialLabel={inquiry?.contact?.full_name} onChange={set('contact_id')} allowCreate />
             <Select
               label="Brand"
@@ -116,7 +130,7 @@ export function InquiryFormModal({ opened, onClose, inquiry, onSaved }: { opened
               placeholder="Not decided yet"
             />
             <Select label="Came in by" data={toOptions(INQUIRY_CHANNELS)} value={v.channel ?? null} onChange={(x) => set('channel')(x)} clearable />
-            <AccountPicker label="Via platform" types={['platform_partner']} value={v.referring_platform_id} initialLabel={inquiry?.referring_platform?.name} onChange={set('referring_platform_id')} placeholder="BMC, Datadog… (if any)" />
+            <AccountPicker label="Via platform" types={['platform_partner']} value={v.referring_platform_id} initialLabel={(inquiry ?? defaults)?.referring_platform?.name} onChange={set('referring_platform_id')} placeholder="BMC, Datadog… (if any)" />
             <UserPicker label="Owner" value={v.owner_id} onChange={set('owner_id')} placeholder="Me" />
             <DateInput label="Received" value={v.received_on ?? null} onChange={(d) => set('received_on')(d ? dayjs(d).toDate() : null)} valueFormat="DD MMM YYYY" />
             <DateInput label="Answer by" value={v.due_on ?? null} onChange={(d) => set('due_on')(d ? dayjs(d).toDate() : null)} valueFormat="DD MMM YYYY" clearable />
@@ -173,7 +187,7 @@ export default function CurrentActivities() {
       />
       {s && (
         <SimpleGrid cols={{ base: 2, md: 4 }} mb="md">
-          <Stat label="Open" hint={Object.entries(s.open_by_kind).map(([k, n]) => `${n} ${INQUIRY_KINDS[k] ?? k}`).join(' · ') || 'nothing open'} info="Not yet answered, closed or converted into a deal.">
+          <Stat label="Open" hint={Object.entries(s.open_by_kind).map(([k, n]) => `${n} ${(INQUIRY_KIND_COUNTS[k] ?? [k, k])[n === 1 ? 0 : 1]}`).join(' · ') || 'nothing open'} info="Not yet answered, closed or converted into a deal.">
             {s.open}
           </Stat>
           <Stat label="Mine" hint="open, owned by me">

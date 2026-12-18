@@ -179,7 +179,7 @@ export function WhatsNew({ brandId }: { brandId: string | null }) {
       {c && (
         <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="xs" mb="md">
           <Chip label="New opportunities" value={c.new_opportunities} hint={amounts(c.new_opportunities_value) ?? 'no value yet'} color="violet" info="Opportunities created in the period, with their total value per currency." />
-          <Chip label="Won" value={c.won} hint={amounts(c.won_value) ?? '—'} color="green" info="Deals moved to Won in the period." />
+          <Chip label="Won" value={c.won} hint={amounts(c.won_value) ?? '—'} color="green" info="Deals moved to Won in the CRM during the period. Deals imported as already won (migration, quotes) are not counted here; they are in Won this quarter." />
           <Chip label="Lost" value={c.lost} hint={`${c.stage_moves} other stage move${c.stage_moves === 1 ? '' : 's'}`} info="Deals moved to Lost in the period. The second line counts the other stage changes." />
           <Chip label="Activities" value={c.activities} hint={[actHint, byType.task_done ? `${byType.task_done} task${byType.task_done > 1 ? 's' : ''} done` : ''].filter(Boolean).join(' · ') || 'none logged'} color="blue" info="Notes, calls, meetings and emails logged in the period, and tasks completed." />
           <Chip label="Current activities" value={c.inquiries_opened} hint={`opened · ${c.inquiries_closed + c.inquiries_converted} closed${c.inquiries_converted ? `, ${c.inquiries_converted} became deals` : ''}`} color="orange" info="Queries, RFIs and requests opened in the period, and how many were answered, closed or converted into deals." />

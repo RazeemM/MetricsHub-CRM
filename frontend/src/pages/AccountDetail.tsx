@@ -3,6 +3,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { modals } from '@mantine/modals'
 import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
@@ -11,8 +12,9 @@ import { AccountTypeBadge, Field, LifecycleBadge, PageHeader } from '../componen
 import { AccountLicences } from '../components/Licences'
 import { AccountFormModal, ContactFormModal } from '../components/forms'
 import { useApiMutation } from '../hooks'
-import { CONTACT_ROLES, fmtDate, money } from '../labels'
-import type { Account, Contact, Opportunity, Page } from '../types'
+import { CONTACT_ROLES, fmtDate, INQUIRY_KINDS, money } from '../labels'
+import type { Account, Contact, Inquiry, Opportunity, Page } from '../types'
+import { InquiryFormModal, PriorityBadge, StatusBadge } from './CurrentActivities'
 
 export default function AccountDetail() {
   const id = Number(useParams().id)
@@ -21,6 +23,7 @@ export default function AccountDetail() {
   const [params, setParams] = useSearchParams()
   const [editOpen, edit] = useDisclosure()
   const [contactOpen, contactModal] = useDisclosure()
+  const [inquiryOpen, inquiryModal] = useDisclosure()
   const { data: acc } = useQuery({ queryKey: ['account', id], queryFn: () => api<Account>(`/accounts/${id}`) })
   const { data: contacts } = useQuery({
     queryKey: ['contacts', { account_id: id }],
@@ -35,6 +38,23 @@ export default function AccountDetail() {
       }),
     enabled: !!acc,
   })
+  // current activities: the account's own, or for a platform partner those that came in through it
+  const inquiryParams = isPlatform ? { referring_platform_id: id } : { account_id: id }
+  const { data: inquiries } = useQuery({
+    queryKey: ['inquiries', { ...inquiryParams, status: 'all' }],
+    queryFn: () => api<Page<Inquiry>>('/inquiries', { params: { ...inquiryParams, status: 'all', page_size: 200 } }),
+    enabled: !!acc,
+  })
+  const inquiryDefaults = useMemo(
+    () =>
+      acc
+        ? acc.account_type === 'platform_partner'
+          ? { referring_platform_id: acc.id, referring_platform: { id: acc.id, name: acc.name } }
+          : { account_id: acc.id, account: { id: acc.id, name: acc.name } }
+        : undefined,
+    [acc],
+  )
+  const openInquiries = inquiries?.items.filter((i) => !['answered', 'closed', 'converted'].includes(i.status)).length ?? 0
   const remove = useApiMutation(() => api(`/accounts/${id}`, { method: 'DELETE' }), {
     invalidate: [['accounts']],
     success: 'Account deleted',
@@ -117,6 +137,10 @@ export default function AccountDetail() {
               <Tabs.Tab value="opps">
                 {isPlatform ? 'Referred deals' : 'Opportunities'} ({opps?.total ?? 0})
               </Tabs.Tab>
+              <Tabs.Tab value="inquiries">
+                Current activities ({openInquiries}
+                {inquiries && inquiries.total > openInquiries ? ` of ${inquiries.total}` : ''})
+              </Tabs.Tab>
               <Tabs.Tab value="activity">Activity</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="licences" pt="sm">
@@ -170,12 +194,45 @@ export default function AccountDetail() {
                 </Table.Tbody>
               </Table>
             </Tabs.Panel>
+            <Tabs.Panel value="inquiries" pt="sm">
+              {canWrite && (
+                <Group justify="flex-end" mb="xs">
+                  <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={inquiryModal.open}>
+                    New current activity
+                  </Button>
+                </Group>
+              )}
+              {inquiries?.items.length === 0 && (
+                <Text size="sm" c="dimmed">
+                  No queries or RFIs {isPlatform ? 'have come in through this platform' : 'for this account'} yet.
+                </Text>
+              )}
+              <Table highlightOnHover>
+                <Table.Tbody>
+                  {inquiries?.items.map((i) => (
+                    <Table.Tr key={i.id} className="clickable-row" onClick={() => nav(`/current-activities/${i.id}`)}>
+                      <Table.Td fw={500}>
+                        {i.title} {i.priority === 'high' && <PriorityBadge priority={i.priority} />}
+                      </Table.Td>
+                      {isPlatform && <Table.Td>{i.account?.name}</Table.Td>}
+                      <Table.Td>{INQUIRY_KINDS[i.kind] ?? i.kind}</Table.Td>
+                      <Table.Td>
+                        <StatusBadge status={i.status} />
+                      </Table.Td>
+                      <Table.Td>{i.owner?.full_name}</Table.Td>
+                      <Table.Td>{fmtDate(i.received_on)}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Tabs.Panel>
             <Tabs.Panel value="activity" pt="sm">
               <Activities link={{ account_id: id }} />
             </Tabs.Panel>
           </Tabs>
         </Grid.Col>
       </Grid>
+      <InquiryFormModal opened={inquiryOpen} onClose={inquiryModal.close} defaults={inquiryDefaults} />
       <AccountFormModal opened={editOpen} onClose={edit.close} account={acc} />
       <ContactFormModal
         opened={contactOpen}

@@ -242,6 +242,7 @@ Each one has a **type** (query, RFI, RFP, technical, pricing, partner, other), a
 
 - The list shows open ones first, by priority and answer-by date. Overdue ones are in red. Use **Mine only** to see yours.
 - Each one has a **timeline**: notes, calls, emails and tasks, as on an opportunity.
+- An account's **Current activities** tab lists its queries and RFIs, and a platform partner's lists those that came in through it. **New current activity** there fills in the account or platform for you.
 - **Convert to opportunity** creates a deal in the first stage of *New Business* with the same account, contact, owner and platform, and links the two. Add products and value on the opportunity.
 
 > Log every RFI, even a small one: the [Dashboard](/) *What's new* panel and the counts here show how much non-deal work the team handles.

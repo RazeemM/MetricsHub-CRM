@@ -37,6 +37,13 @@ def test_current_activity_lifecycle_and_conversion(client, ref):
     assert open_ids.index(i["id"]) < open_ids.index(q["id"])  # high priority and overdue first
     assert [x["id"] for x in client.get("/api/inquiries", params={"kind": "technical"}).json()["items"]] == [q["id"]]
     assert client.get("/api/inquiries", params={"q": "rfi-bank"}).json()["items"][0]["id"] == i["id"]
+    assert [x["id"] for x in client.get("/api/inquiries", params={"account_id": acc["id"]}).json()["items"]] == [i["id"]]
+    platform = _account(client, "RFI Platform")
+    via = client.post("/api/inquiries", json={"title": "Partner asks about Grafana", "kind": "partner",
+                                              "referring_platform_id": platform["id"]}).json()
+    by_platform = client.get("/api/inquiries", params={"referring_platform_id": platform["id"], "status": "all"}).json()
+    assert [x["id"] for x in by_platform["items"]] == [via["id"]]
+    client.delete(f"/api/inquiries/{via['id']}")
 
     # answering closes it (closed_at set), reopening clears it
     ans = client.patch(f"/api/inquiries/{q['id']}", json={"status": "answered", "outcome": "Yes, via JDBC"}).json()
