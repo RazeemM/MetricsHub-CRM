@@ -3,11 +3,12 @@ import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
 import { IconDownload, IconPlus, IconSearch } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, download } from '../api'
 import { useAuth } from '../auth'
 import { AccountTypeBadge, PageHeader, Pager } from '../components/common'
 import { AccountFormModal } from '../components/forms'
+import { TechBadges, useTechCatalog } from '../components/Technologies'
 import { SortTh, type Sort } from '../components/ui'
 import { ACCOUNT_TYPES, toOptions } from '../labels'
 import type { Account, Page } from '../types'
@@ -17,11 +18,14 @@ export default function Accounts() {
   const { canWrite } = useAuth()
   const [q, setQ] = useState('')
   const [types, setTypes] = useState<string[]>([])
+  const [search] = useSearchParams()
+  const [techs, setTechs] = useState<string[]>(search.getAll('technology'))
+  const { data: catalog } = useTechCatalog()
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<Sort>({ key: 'name', desc: false })
   const [debounced] = useDebouncedValue(q, 250)
   const [opened, { open, close }] = useDisclosure()
-  const params = { q: debounced, account_type: types, sort: sort.key, desc: sort.desc, page, page_size: 50 }
+  const params = { q: debounced, account_type: types, technology: techs, sort: sort.key, desc: sort.desc, page, page_size: 50 }
   const th = { sort, onSort: (s: Sort) => { setSort(s); setPage(1) } }
   const { data } = useQuery({
     queryKey: ['accounts', params],
@@ -37,7 +41,7 @@ export default function Accounts() {
         subtitle="Customers, prospects, platform partners and resellers"
         actions={
           <>
-            <Button variant="default" leftSection={<IconDownload size={16} />} onClick={() => download('/export/accounts', { q: debounced, account_type: types })}>
+            <Button variant="default" leftSection={<IconDownload size={16} />} onClick={() => download('/export/accounts', { q: debounced, account_type: types, technology: techs })}>
               Export
             </Button>
             {canWrite && (
@@ -52,8 +56,17 @@ export default function Accounts() {
         <Group p="sm" gap="sm">
           <TextInput placeholder="Search name or domain" leftSection={<IconSearch size={16} />} value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} w={280} />
           <MultiSelect placeholder="Type" data={toOptions(ACCOUNT_TYPES)} value={types} onChange={(v) => { setTypes(v); setPage(1) }} clearable w={320} />
+          <MultiSelect
+            placeholder="Uses platform"
+            data={(catalog ?? []).map((t) => ({ value: t.key, label: t.name }))}
+            value={techs}
+            onChange={(v) => { setTechs(v); setPage(1) }}
+            clearable
+            searchable
+            w={300}
+          />
         </Group>
-        <Table.ScrollContainer minWidth={760}>
+        <Table.ScrollContainer minWidth={960}>
           <Table highlightOnHover verticalSpacing="xs">
             <Table.Thead>
               <Table.Tr>
@@ -64,6 +77,7 @@ export default function Accounts() {
                 <SortTh label="Contacts" sortKey="contacts" firstDesc {...th} />
                 <SortTh label="Open deals" sortKey="open_deals" firstDesc {...th} info="Opportunities of this account not yet won or lost." />
                 <SortTh label="Owner" sortKey="owner" {...th} />
+                <SortTh label="Platforms" {...th} info="Observability platforms the account uses: BMC licences, deals referred by a platform, its website, or confirmed by your team." />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -78,6 +92,9 @@ export default function Accounts() {
                   <Table.Td>{a.contact_count}</Table.Td>
                   <Table.Td>{a.open_opportunity_count}</Table.Td>
                   <Table.Td>{a.owner?.full_name}</Table.Td>
+                  <Table.Td>
+                    <TechBadges keys={a.technologies} />
+                  </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>

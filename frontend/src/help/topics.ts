@@ -300,8 +300,36 @@ They stay on the [Dashboard](/) until someone clicks **Resolve** and notes what 
 | **Resellers** | Revenue per reseller over 12 months, growth, customers, renewal rate, lapsed licences and credits. *Quiet* resellers have not invoiced in 6 months. |
 | **Credit memos** | Amounts credited per quarter, per customer and reseller, and licences credited and re-billed repeatedly. |
 | **Cross-sell** | Product families customers usually own together, and which customers are missing one. |
+| **Observability platforms** | How many accounts and customers use each platform (BMC, Datadog, Splunk…), and the progress of the website check. See [Observability platforms](help:observability-platforms). |
 
 > Work the *Renewals at risk* list every week: open a renewal opportunity for each "no renewal deal" line well before the date.
+`,
+  },
+  {
+    id: 'observability-platforms',
+    group: 'Customers and licences',
+    title: 'Observability platforms',
+    summary: 'Which monitoring platforms an account runs: BMC, Datadog, Splunk, Dynatrace…',
+    body: `
+Each account page has an **Observability platforms** card, and the [Accounts](/accounts) list has a *Platforms* column and a **Uses platform** filter (also in the export). The CRM puts this together from:
+
+| Evidence | Means |
+|---|---|
+| **Licence** | A BMC MarketZone licence: Sentry products for TrueSight or BMC Helix, so the customer runs that BMC platform. A licence that has ended counts, but less. |
+| **Deal** | An opportunity referred by a platform partner: a deal through Datadog means the customer uses Datadog. |
+| **Website** | The account's public website loads a monitoring agent (Datadog, New Relic, Dynatrace, AppDynamics, Splunk, Grafana, Elastic, Instana, Azure, AWS…), directly or through Google Tag Manager. |
+| **Mentioned** | The platform is named in a note, activity, deal or current activity. Shown on the account to give you a lead, but not counted in lists, filters or Insights. |
+
+**Detected** means a licence, deal or website shows it. You can **Confirm** a platform, **add** one you know about (+), or mark one as **Not used**, which hides it everywhere whatever the evidence; *Undo* goes back to the evidence.
+
+## The website check
+
+- Every account's website was checked once after this feature was installed. After that, each **new account** is checked within a few minutes, and so is an account whose **website or domain changes**. Nothing is checked again on a schedule.
+- **Check again now**: the refresh button on the account's card. Administrators can check every account again from [Insights → Observability platforms](/insights?tab=platforms).
+- The CRM uses the account's website, else its domain, else the company email domain of its contacts (not Gmail, Outlook…). Platform partners are not checked.
+- Only the home page (and its tag-manager containers) is read. Back-end tools such as BMC Helix, SolarWinds or Zabbix are almost never visible on a website: for those, licences, deals and what customers tell you are the evidence.
+
+> When a customer tells you what they run, add it here: it makes the *Uses platform* filter much more reliable.
 `,
   },
   {

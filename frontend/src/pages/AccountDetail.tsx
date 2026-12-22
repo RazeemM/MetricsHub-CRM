@@ -10,6 +10,7 @@ import { useAuth } from '../auth'
 import { Activities } from '../components/Activities'
 import { AccountTypeBadge, Field, LifecycleBadge, PageHeader } from '../components/common'
 import { AccountLicences } from '../components/Licences'
+import { AccountTechnologiesCard } from '../components/Technologies'
 import { AccountFormModal, ContactFormModal } from '../components/forms'
 import { useApiMutation } from '../hooks'
 import { CONTACT_ROLES, fmtDate, INQUIRY_KINDS, money } from '../labels'
@@ -128,6 +129,8 @@ export default function AccountDetail() {
               </Text>
             </Stack>
           </Card>
+          <div style={{ height: 'var(--mantine-spacing-md)' }} />
+          <AccountTechnologiesCard accountId={id} isPlatform={isPlatform} />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Tabs value={params.get('tab') ?? (isPlatform ? 'contacts' : 'licences')} onChange={(v) => setParams(v ? { tab: v } : {}, { replace: true })}>

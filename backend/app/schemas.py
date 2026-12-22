@@ -128,6 +128,7 @@ class AccountOut(ORM, AccountBase):
     updated_at: dt.datetime
     contact_count: int = 0
     open_opportunity_count: int = 0
+    technologies: list[str] = []  # observability platforms it uses (strong evidence), see app/technologies.py
 
 
 # ---------- Contacts ----------

@@ -46,7 +46,37 @@ export interface Account {
   notes: string | null
   contact_count: number
   open_opportunity_count: number
+  technologies?: string[]
   created_at: string
+}
+export interface TechnologyRef {
+  key: string
+  name: string
+  category: string
+}
+export interface TechEvidence {
+  source: 'licence' | 'deal' | 'website' | 'mention'
+  detail: string
+  link: string | null
+  at: string | null
+  strength: 'high' | 'medium' | 'low'
+}
+export interface AccountTechnology {
+  key: string
+  name: string
+  category: string | null
+  status: 'confirmed' | 'detected' | 'mentioned' | 'rejected'
+  note: string | null
+  set_by: string | null
+  set_at: string | null
+  evidence: TechEvidence[]
+}
+export interface AccountTechnologies {
+  checked_at: string | null
+  pending: boolean
+  url: string | null
+  note: string | null
+  items: AccountTechnology[]
 }
 export interface Contact {
   id: number

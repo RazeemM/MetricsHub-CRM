@@ -2,6 +2,7 @@
 
   python -m app.jobs renewals      licence renewal opportunities and notices
   python -m app.jobs campaigns     send the next batch of queued campaign email (cron: every minute)
+  python -m app.jobs technologies  check the websites of accounts waiting for it (new accounts, "check all")
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import sys
 
 from sqlalchemy import text
 
-from . import campaigns, monitoring, renewal_deals, tracking
+from . import campaigns, monitoring, renewal_deals, technologies, tracking
 from .config import get_settings
 from .db import SessionLocal, engine
 from .entitlements import auto_close_lapsed, send_renewal_notices
@@ -21,6 +22,9 @@ LOCK_ID = 74210601  # pg advisory locks: only one API worker runs a job at a tim
 CAMPAIGN_LOCK_ID = 74210602
 INTERVAL_SECONDS = 6 * 3600  # renewal check: idempotent, so a few times a day is harmless
 CAMPAIGN_INTERVAL_SECONDS = 30
+TECH_LOCK_ID = 74210603
+TECH_INTERVAL_SECONDS = 60  # only accounts waiting for a check are looked at: nothing is re-checked on a schedule
+TECH_BATCH = 20
 
 
 def run_renewals() -> int:
@@ -60,6 +64,23 @@ def run_campaigns() -> int:
             lock_conn.commit()
 
 
+def run_technology_checks(limit: int = TECH_BATCH) -> int:
+    """Check the websites of accounts waiting for it: each new account, one whose website or domain changed,
+    and all of them after the upgrade or an administrator's "check all". Commits after each account."""
+    with engine.connect() as lock_conn:
+        if not lock_conn.scalar(text("SELECT pg_try_advisory_lock(:id)"), {"id": TECH_LOCK_ID}):
+            return 0
+        try:
+            with SessionLocal() as db:
+                n = technologies.run_pending(db, limit)
+                if n:
+                    log.info("Checked the website of %s account(s)", n)
+                return n
+        finally:
+            lock_conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": TECH_LOCK_ID})
+            lock_conn.commit()
+
+
 async def _loop(job, interval: int, name: str, key: str) -> None:
     await asyncio.sleep(30)  # let the API finish starting
     while True:
@@ -73,12 +94,15 @@ async def _loop(job, interval: int, name: str, key: str) -> None:
 
 async def scheduler() -> None:
     await asyncio.gather(_loop(run_renewals, INTERVAL_SECONDS, "Renewal check", "renewals"),
-                         _loop(run_campaigns, CAMPAIGN_INTERVAL_SECONDS, "Campaign sending", "campaigns"))
+                         _loop(run_campaigns, CAMPAIGN_INTERVAL_SECONDS, "Campaign sending", "campaigns"),
+                         _loop(run_technology_checks, TECH_INTERVAL_SECONDS, "Website technology check",
+                               "technologies"))
 
 
 if __name__ == "__main__":
-    jobs = {"renewals": run_renewals, "campaigns": run_campaigns}
+    jobs = {"renewals": run_renewals, "campaigns": run_campaigns,
+            "technologies": lambda: run_technology_checks(limit=100_000)}
     if len(sys.argv) != 2 or sys.argv[1] not in jobs:
-        print("usage: python -m app.jobs renewals|campaigns", file=sys.stderr)
+        print("usage: python -m app.jobs renewals|campaigns|technologies", file=sys.stderr)
         raise SystemExit(2)
     print(f"Done: {jobs[sys.argv[1]]()}")

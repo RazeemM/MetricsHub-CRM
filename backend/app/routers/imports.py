@@ -12,6 +12,7 @@ from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import technologies
 from ..db import get_db
 from ..enums import AccountType, ContactRole, LeadSource, Lifecycle
 from ..models import Account, Brand, Contact, ImportJob, Opportunity, User
@@ -338,14 +339,19 @@ def export_contacts(fmt: Literal["csv", "xlsx"] = "xlsx", q: str | None = None,
 
 @router.get("/export/accounts")
 def export_accounts(fmt: Literal["csv", "xlsx"] = "xlsx", q: str | None = None,
-                    account_type: list[str] | None = Query(None), db: Session = Depends(get_db),
-                    _: User = Depends(get_current_user)):
-    stmt = accounts_router.build_query(q, account_type).order_by(Account.name)
+                    account_type: list[str] | None = Query(None), technology: list[str] | None = Query(None),
+                    db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    stmt = accounts_router.build_query(q, account_type, technology=technology).order_by(Account.name)
     headers = ["ID", "Name", "Type", "Domain", "Website", "Industry", "Country", "Region", "City", "Phone",
-               "VAT", "Owner", "Created"]
+               "VAT", "Owner", "Created", "Observability platforms"]
+    accounts = db.scalars(stmt).all()
+    techs: dict[int, list[str]] = {}
+    for i in range(0, len(accounts), 1000):
+        techs.update(technologies.bulk_keys(db, [a.id for a in accounts[i:i + 1000]]))
     rows = [[a.id, a.name, a.account_type, a.domain, a.website, a.industry, a.country, a.region, a.city, a.phone,
-             a.vat_number, a.owner.full_name if a.owner else None, a.created_at.strftime("%Y-%m-%d")]
-            for a in db.scalars(stmt)]
+             a.vat_number, a.owner.full_name if a.owner else None, a.created_at.strftime("%Y-%m-%d"),
+             ", ".join(technologies.BY_KEY[k].name for k in techs.get(a.id, []) if k in technologies.BY_KEY)]
+            for a in accounts]
     return _respond(headers, rows, "accounts", fmt)
 
 

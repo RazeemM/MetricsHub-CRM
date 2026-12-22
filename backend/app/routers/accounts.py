@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
+from .. import technologies as tech
 from ..crud import apply_changes, audit, get_or_404, paginate
 from ..db import get_db
 from ..models import Account, Contact, Opportunity, Stage, User
@@ -26,17 +27,19 @@ def _with_counts(db: Session, accounts: list[Account]) -> list[AccountOut]:
     opps = dict(db.execute(select(Opportunity.account_id, func.count()).join(Stage, Opportunity.stage_id == Stage.id)
                            .where(Opportunity.account_id.in_(ids), Stage.kind == "open")
                            .group_by(Opportunity.account_id)).all())
+    techs = tech.bulk_keys(db, ids)
     out = []
     for a in accounts:
         item = AccountOut.model_validate(a)
         item.contact_count = contacts.get(a.id, 0)
         item.open_opportunity_count = opps.get(a.id, 0)
+        item.technologies = techs.get(a.id, [])
         out.append(item)
     return out
 
 
 def build_query(q: str | None = None, account_type: list[str] | None = None, owner_id: int | None = None,
-                country: str | None = None):
+                country: str | None = None, technology: list[str] | None = None):
     stmt = select(Account).options(selectinload(Account.owner))
     if q:
         term = f"%{q.strip()}%"
@@ -47,6 +50,8 @@ def build_query(q: str | None = None, account_type: list[str] | None = None, own
         stmt = stmt.where(Account.owner_id == owner_id)
     if country:
         stmt = stmt.where(Account.country.ilike(country))
+    if technology:  # uses any of these observability platforms
+        stmt = stmt.where(tech.uses_filter(technology))
     return stmt
 
 
@@ -56,6 +61,7 @@ def list_accounts(
     account_type: list[str] | None = Query(None),
     owner_id: int | None = None,
     country: str | None = None,
+    technology: list[str] | None = Query(None, description="uses any of these platforms (GET /api/technologies)"),
     sort: str = "name",
     desc: bool = False,
     page: int = Query(1, ge=1),
@@ -63,7 +69,7 @@ def list_accounts(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    stmt = build_query(q, account_type, owner_id, country)
+    stmt = build_query(q, account_type, owner_id, country, technology)
     if sort == "owner":
         owner = aliased(User)
         stmt, col = stmt.outerjoin(owner, Account.owner_id == owner.id), func.lower(owner.full_name)

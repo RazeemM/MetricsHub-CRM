@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { PageHeader } from '../components/common'
+import { TechnologiesInsights } from '../components/Technologies'
 import { DataTable, InfoTip, Stat } from '../components/ui'
 import { fmtDate, money } from '../labels'
 
@@ -484,6 +485,7 @@ const TABS = [
   { value: 'resellers', label: 'Resellers', el: <ResellersTab /> },
   { value: 'credits', label: 'Credit memos', el: <CreditsTab /> },
   { value: 'whitespace', label: 'Cross-sell', el: <WhitespaceTab /> },
+  { value: 'platforms', label: 'Observability platforms', el: <TechnologiesInsights /> },
 ]
 
 export default function Insights() {

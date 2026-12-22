@@ -14,7 +14,10 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
     func,
+    inspect,
+    true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -80,10 +83,42 @@ class Account(ExternalRefMixin, TimestampMixin, Base):
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     notes: Mapped[str | None] = mapped_column(Text)
     extra: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # observability platforms (see technologies.py): the website is checked when this is set
+    tech_check_pending: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), index=True)
+    tech_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    tech_check_url: Mapped[str | None] = mapped_column(String(500))
+    tech_check_note: Mapped[str | None] = mapped_column(String(255))
 
     owner: Mapped[User | None] = relationship()
     parent: Mapped[Account | None] = relationship(remote_side=[id])
     contacts: Mapped[list[Contact]] = relationship(back_populates="account")
+
+
+@event.listens_for(Account, "before_update")
+def _recheck_on_new_website(_mapper, _conn, acc: Account) -> None:
+    """A new or corrected website or domain gets checked again."""
+    state = inspect(acc)
+    if state.attrs.domain.history.has_changes() or state.attrs.website.history.has_changes():
+        acc.tech_check_pending = True
+
+
+class AccountTechnology(Base):
+    """An observability platform an account uses: found on its website, or set by a user (confirmed / not used).
+
+    Evidence from licences, deals and notes is not stored: technologies.py reads it live."""
+
+    __tablename__ = "account_technologies"
+    __table_args__ = (UniqueConstraint("account_id", "technology", "source"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    technology: Mapped[str] = mapped_column(String(40), index=True)  # a key of technologies.CATALOG
+    source: Mapped[str] = mapped_column(String(16))  # website, manual
+    status: Mapped[str] = mapped_column(String(16), default="detected")  # detected, confirmed, rejected
+    detail: Mapped[str | None] = mapped_column(Text)  # what was seen, or the user's note
+    url: Mapped[str | None] = mapped_column(String(500))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    user: Mapped[User | None] = relationship()
 
 
 class Contact(ExternalRefMixin, TimestampMixin, Base):

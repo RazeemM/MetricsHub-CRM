@@ -62,8 +62,9 @@ worker runs each job:
 |---|---|---|
 | `renewals` | 6 hours | Prunes old website events, closes lapsed licences that were renewed, opens renewal opportunities 60 days ahead, sends renewal notices. |
 | `campaigns` | 30 seconds | Sends the next batch of queued campaign email, within `CRM_BULK_RATE_PER_MINUTE`. |
+| `technologies` | 60 seconds | Checks the websites of accounts *waiting* for a check (`accounts.tech_check_pending`), 20 at a time: every account once after the upgrade, then each new account, an account whose website or domain changes, or all of them after an administrator's "Check websites". Nothing is re-checked on a schedule. |
 
-To run them from cron instead: `CRM_RUN_SCHEDULER=false` and `python -m app.jobs renewals|campaigns`.
+To run them from cron instead: `CRM_RUN_SCHEDULER=false` and `python -m app.jobs renewals|campaigns|technologies`.
 
 ### Technology
 
@@ -114,6 +115,7 @@ docs/                      this guide
 | `services.py` | Business rules shared by several routers: default pipeline and price book, contract dates, line items, stage validation, `on_won`. |
 | `seed.py` | Reference data created on every start if missing; `demo_data.py` adds fictitious sample records for development. |
 | `jobs.py` | Scheduler and the job functions. |
+| `technologies.py` | Observability platforms per account: the catalogue (names, text patterns, website signatures), evidence read live from licences, deals and notes, the website check (public hosts only, 2 MB, 5 redirects, Google Tag Manager containers) and the SQL filter `uses_filter`. Website findings and user corrections are stored in `account_technologies`. |
 | `monitoring.py` | Health checks and counters (System status, `/api/health/ready`, `/api/monitoring/status`, `/api/metrics`). |
 
 **Domain modules** (logic kept out of the routers so jobs and tests can call it)
@@ -146,6 +148,7 @@ docs/                      this guide
 | `bmc_quotes.py` | "Paste BMC quote" import |
 | `quotes.py` | Quotes, PDFs, quote templates, emailing quotes |
 | `activities.py` | Notes, calls, meetings, tasks (linked to an account, contact, opportunity or current activity) |
+| `technologies.py` | Observability platforms: `/api/technologies` (catalogue, summary, check-all) and `/api/accounts/{id}/technologies` (evidence, check now, confirm / not used) |
 | `inquiries.py` | Current activities: queries, RFIs and requests that are not deals (`Inquiry` model), summary counts, convert to an opportunity |
 | `dashboard.py`, `insights.py`, `views.py` | Dashboard (including `/whats-new`, the activity feed), Insights, saved views |
 | `imports.py` | Excel/CSV import and export, Freshsales and BMC Helix migrations |
