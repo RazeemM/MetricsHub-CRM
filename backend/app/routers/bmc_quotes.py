@@ -92,13 +92,14 @@ def _money(cur: str, value: Decimal) -> str:
 
 
 def _line(ln: bmc_quote.QuoteLine) -> LineItemIn:
-    """Worth the line's total charge (after all discounts, over its term); the quantity, list price and recurring
-    discount are kept with it for reference."""
+    """Worth the line's total charge (after all discounts, over its term); the quantity, list price and the quote's
+    Total Discount are kept with it for reference. (The Recurring Discount% of the pricing table is often 0 on
+    perpetual products' support lines, whose discount is all in the Total Discount.)"""
     billing = "one_time" if ln.perpetual_licence else "recurring"
     term = None if ln.perpetual_licence else ln.term_months
     if ln.priced:
         return LineItemIn(name=ln.name[:200], description=ln.description(), quantity=ln.quantity,
-                          unit_price=ln.list_price, discount_pct=ln.recurring_discount, billing_type=billing,
+                          unit_price=ln.list_price, discount_pct=ln.discount_pct, billing_type=billing,
                           term_months=term, fixed_total=ln.total_charge)
     return LineItemIn(name=ln.name[:200], description=ln.description(), quantity=1, unit_price=ln.total_charge,
                       billing_type=billing, unit="deal_total", term_months=term)

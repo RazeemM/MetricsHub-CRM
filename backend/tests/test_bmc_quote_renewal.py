@@ -47,6 +47,10 @@ def test_quote_lines_for_an_opportunity(client, ref):
     ssa = items["Sentry Storage Analyzer for TSOM (Port) - MZ : port : Perp"]
     assert D(ssa["quantity"]) == 900 and D(ssa["fixed_total"]) == Decimal("5434.77")
     assert ssa["billing_type"] == "recurring" and ssa["term_months"] == 12 and "3 lines of the quote" in ssa["description"]
+    # the discount shown is the quote's Total Discount (its Recurring Discount% is 0 on these support lines)
+    assert D(ssa["discount_pct"]) == D("93.34")
+    assert D(items["Sentry for TrueSight Operations Management - Base License - MZ : enterprise : Perp"]["discount_pct"]) == D("83.50")
+    assert D(items["Sentry for TrueSight Operations Management - Base License - MZ : enterprise : OPS"]["discount_pct"]) == D("91.08")
     assert d["contract_start"] == "2026-12-31" and d["contract_end"] == "2027-12-30" and d["term_months"] == 12
     assert "Q142307" in d["note"] and not d["warnings"]
 

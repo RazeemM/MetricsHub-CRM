@@ -247,7 +247,8 @@ def combine(lines: list[QuoteLine]) -> list[tuple[QuoteLine, int]]:
                 (sum(p.recurring_discount * p.quantity for p in parts) / qty).quantize(Decimal("0.01"))
         out.append((QuoteLine(
             name=first.name, revenue_type=first.revenue_type, details=first.details,
-            discount_pct=first.discount_pct if same("discount_pct") else Decimal(0), quantity=qty,
+            discount_pct=first.discount_pct if same("discount_pct") or not qty else
+            (sum(p.discount_pct * p.quantity for p in parts) / qty).quantize(Decimal("0.01")), quantity=qty,
             start=first.start, end=first.end, expected_brv=sum((p.expected_brv for p in parts), Decimal(0)),
             expected_erv=sum((p.expected_erv for p in parts), Decimal(0)),
             total_charge=sum((p.total_charge for p in parts), Decimal(0)), currency=first.currency,
