@@ -8,10 +8,11 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import bmc_quote
+from ..product_families import family
 from ..crud import get_or_404
 from ..db import get_db
 from ..enums import DealType
-from ..models import Account, Activity, Brand, Contact, Opportunity, PriceBook, Stage, User
+from ..models import Account, Activity, Brand, Contact, LineItem, Opportunity, PriceBook, Stage, User
 from ..schemas import LineItemIn, OpportunityCreate, OpportunityOut
 from ..security import require_writer
 from ..services import default_pipeline
@@ -24,6 +25,12 @@ SOURCE = "bmc_quote"
 
 class QuoteText(BaseModel):
     text: str = Field(min_length=1, max_length=500_000)
+
+
+class QuoteLines(QuoteText):
+    opportunity_id: int | None = None  # compare with this opportunity's lines
+    skip: list[int] | None = None  # positions in the quote's Sentry lines to leave out; none: the suggested ones
+    combine: bool = True  # one line per product when the quote repeats it (a quote split per legal entity)
 
 
 class QuoteImport(QuoteText):
@@ -188,3 +195,106 @@ def import_quote(data: QuoteImport, db: Session = Depends(get_db), user: User = 
                     completed_at=dt.datetime.now(dt.UTC)))
     db.commit()
     return _load(db, opp.id)
+
+
+def _suggest_skip(ln: bmc_quote.QuoteLine) -> bool:
+    """A perpetual product's licence line at no charge: the customer owns it already, its Support line is renewed."""
+    return ln.perpetual_licence and ln.total_charge == 0
+
+
+@router.post("/lines")
+def quote_lines(data: QuoteLines, db: Session = Depends(get_db), _: User = Depends(require_writer)):
+    """The Sentry lines of a quote as opportunity lines, to update an opportunity (a renewal) on its edit page.
+
+    Nothing is saved: the page puts the lines, contract start and period in its form, and the user saves."""
+    q = _parse(data.text)
+    sentry = q.sentry_lines
+    skip = {i for i, ln in enumerate(sentry) if _suggest_skip(ln)} if data.skip is None else set(data.skip)
+    kept = [ln for i, ln in enumerate(sentry) if i not in skip]
+    if not kept:
+        raise HTTPException(422, "Keep at least one Sentry product line")
+    merged = bmc_quote.combine(kept) if data.combine else [(ln, 1) for ln in kept]
+    items = []
+    for ln, n in merged:
+        item = _line(ln)
+        if n > 1:
+            item.description = f"{n} lines of the quote combined. {item.description}"
+        items.append(item)
+    recurring = [ln for ln, _ in merged if not ln.perpetual_licence]
+    start = min(ln.start for ln, _ in merged)
+    end = max(ln.end for ln, _ in merged)
+    term = max((ln.term_months for ln in recurring), default=None) or bmc_quote.months_between(start, end) or 12
+    total = sum((ln.total_charge for ln, _ in merged), Decimal(0))
+    warnings = []
+    comparison = []
+    if data.opportunity_id:
+        opp = get_or_404(db, Opportunity, data.opportunity_id)
+        if opp.currency != q.currency:
+            warnings.append(f"The quote is in {q.currency} and the opportunity in {opp.currency}: the lines keep the "
+                            f"quote's amounts. Check the price book before saving.")
+        current: dict[str, dict] = {}
+        for li in db.scalars(select(LineItem).where(LineItem.opportunity_id == opp.id).order_by(LineItem.position)):
+            c = current.setdefault(bmc_quote.product_key(li.name), {"name": li.name, "quantity": Decimal(0),
+                                                                    "value": Decimal(0)})
+            c["quantity"] += li.quantity
+            c["value"] += li.line_total
+        # one row per product and licence model (a perpetual product's support, an OPS licence...)
+        quoted: dict[tuple[str, str], dict] = {}
+        for ln, _n in merged:
+            model = ln.name.rsplit(" : ", 1)[-1].strip() if " : " in ln.name else ""
+            c = quoted.setdefault((bmc_quote.product_key(ln.name), model.lower()), {
+                "name": ln.name.split(" : ")[0] + (f" ({model})" if model else ""), "quantity": Decimal(0),
+                "value": Decimal(0)})
+            if not ln.perpetual_licence:  # a perpetual product's licence line repeats what its support line renews
+                c["quantity"] += ln.quantity
+            c["value"] += ln.total_charge
+        # names differ between MarketZone reports and quotes: fall back on the product family when it is unambiguous
+        fam_current: dict[str, list[str]] = {}
+        for k, c in current.items():
+            fam_current.setdefault(family(c["name"]), []).append(k)
+        used = set()
+        quoted_keys = {k for k, _m in quoted}
+        for (k, _model), c in quoted.items():
+            match = k if k in current and k not in used else None
+            if match is None:
+                cands = [x for x in fam_current.get(family(c["name"]), []) if x not in quoted_keys and x not in used]
+                match = cands[0] if len(cands) == 1 else None
+            if match:
+                used.add(match)
+                cur = current[match]
+                change = "same" if cur["quantity"] == c["quantity"] and cur["value"] == c["value"] else "changed"
+                comparison.append({"product": c["name"], "current_name": cur["name"],
+                                   "current_quantity": cur["quantity"], "current_value": cur["value"],
+                                   "quote_quantity": c["quantity"], "quote_value": c["value"], "change": change})
+            else:
+                comparison.append({"product": c["name"], "current_name": None, "current_quantity": None,
+                                   "current_value": None, "quote_quantity": c["quantity"], "quote_value": c["value"],
+                                   "change": "new"})
+        for k, cur in current.items():
+            if k not in used:
+                comparison.append({"product": cur["name"], "current_name": cur["name"],
+                                   "current_quantity": cur["quantity"], "current_value": cur["value"],
+                                   "quote_quantity": None, "quote_value": None, "change": "not_in_quote"})
+    number = f" {q.quote_number}" if q.quote_number else ""
+    return {
+        "quote_number": q.quote_number,
+        "customer": q.customer,
+        "currency": q.currency,
+        "line_count": len(q.lines),
+        "quote_total": sum((ln.total_charge for ln in q.lines), Decimal(0)),
+        "sentry_lines": [{
+            "index": i, "revenue_type": ln.revenue_type, "name": ln.name, "quantity": ln.quantity, "start": ln.start,
+            "end": ln.end, "term_months": ln.term_months, "total_charge": ln.total_charge, "skip": i in skip,
+            "suggested_skip": _suggest_skip(ln),
+        } for i, ln in enumerate(sentry)],
+        "line_items": [i.model_dump(mode="json") for i in items],
+        "contract_start": start,
+        "contract_end": end,
+        "term_months": max(1, min(int(term), 120)),
+        "total": total,
+        "comparison": comparison,
+        "warnings": warnings,
+        "note": (f"Updated from BMC quote{number} on {dt.date.today():%d %b %Y}: {len(kept)} Sentry line(s) of the "
+                 f"quote's {len(q.lines)}, {_money(q.currency, total)} (total charges), "
+                 f"{start:%d %b %Y} to {end:%d %b %Y}."),
+    }

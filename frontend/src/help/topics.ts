@@ -145,6 +145,17 @@ The opportunity is in the quote's currency. Add a Sentry price book in that curr
 
 > Pasting the same quote twice is caught: the second time you get a link to the opportunity already created.
 
+### Updating an opportunity from a quote (renewals)
+
+When the quote is for a deal the CRM already has, typically a renewal opportunity opened from the MarketZone licences, open the opportunity, click **Edit**, then **Update from a BMC quote** above the product lines. Paste the approval email and **Read the quote**:
+
+- **Compared with this opportunity** shows, per product, the quantity and value now and in the quote: *Changed*, *New line* or *Not in the quote*.
+- A quote split per legal entity (the same product several times) is **combined** into one line per product, quantities and charges added up. Switch it off to keep one line per quote line.
+- Licence lines of perpetual products at no charge are left out: the customer owns them already, the *Support* lines are what renews. Tick them to keep them.
+- Choose to **replace** the opportunity's lines or add the quote's lines to them, and whether to set the contract start and period from the quote.
+
+**Apply** puts the lines, contract dates and a note in the form. Nothing is saved until you check it and click **Save**.
+
 ## Stages
 
 **New Business:** New (10%) → Discovery (20%) → Demo (30%) → PoC / Trial (50%) → Proposal / Follow-up (60%) → Negotiation (80%) → Won / Lost. **Renewals:** Upcoming renewal → Renewal pending → Renewed / Churned.

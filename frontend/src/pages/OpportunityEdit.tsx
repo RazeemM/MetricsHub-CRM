@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
+import { IconClipboardText } from '@tabler/icons-react'
+import { BmcQuoteUpdate, type QuoteUpdate } from '../components/BmcQuoteUpdate'
 import { AccountPicker, ContactPicker, PageHeader, UserPicker } from '../components/common'
 import { fromLineItem, LineItemsEditor, type DraftLine } from '../components/LineItemsEditor'
 import { useApiMutation, useBrands, usePipelines, usePriceBooks, useProducts } from '../hooks'
@@ -63,6 +65,7 @@ export default function OpportunityEdit() {
 
   const [f, setF] = useState<Form | null>(null)
   const [lines, setLines] = useState<DraftLine[]>([])
+  const [quoteOpen, setQuoteOpen] = useState(false)
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF((s) => (s ? { ...s, [k]: v } : s))
 
   useEffect(() => {
@@ -151,6 +154,17 @@ export default function OpportunityEdit() {
     )
 
   const contractEnd = f.contract_start ? dayjs(f.contract_start).add(f.term_months, 'month').subtract(1, 'day').format('DD MMM YYYY') : null
+
+  const applyQuote = (u: QuoteUpdate) => {
+    setLines(u.replace ? u.lines : [...lines, ...u.lines])
+    setF({
+      ...f,
+      contract_start: u.contract_start ?? f.contract_start,
+      term_months: u.term_months ?? f.term_months,
+      description: f.description.trim() ? `${f.description.trim()}\n\n${u.note}` : u.note,
+    })
+    notifications.show({ color: 'teal', title: 'Quote applied', message: 'Check the lines, then click Save.' })
+  }
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -289,6 +303,9 @@ export default function OpportunityEdit() {
         <Card withBorder>
           <Group justify="space-between" mb="sm">
             <Title order={5}>Products &amp; pricing</Title>
+            <Button size="xs" variant="light" leftSection={<IconClipboardText size={14} />} onClick={() => setQuoteOpen(true)}>
+              Update from a BMC quote
+            </Button>
           </Group>
           <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} mb="sm">
             <Select
@@ -305,6 +322,7 @@ export default function OpportunityEdit() {
           <LineItemsEditor lines={lines} onChange={setLines} products={products ?? []} priceBook={priceBook} term={f.term_months} currency={currency} brandId={f.brand_id} />
         </Card>
 
+        <BmcQuoteUpdate opened={quoteOpen} onClose={() => setQuoteOpen(false)} opportunityId={id} onApply={applyQuote} />
         <Card withBorder>
           <Textarea label="Description" autosize minRows={3} value={f.description} onChange={(e) => set('description')(e.target.value)} />
         </Card>

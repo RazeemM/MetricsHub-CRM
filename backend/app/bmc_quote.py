@@ -224,3 +224,43 @@ def parse(text: str) -> ParsedQuote:
     number = QUOTE_NUMBER.search(text or "")
     customer = CUSTOMER.search(text or "")
     return ParsedQuote(order, approvals, number[1] if number else None, customer[1] if customer else None)
+
+
+def combine(lines: list[QuoteLine]) -> list[tuple[QuoteLine, int]]:
+    """One line per product, revenue type and period: a quote split per legal entity repeats the same product.
+
+    Returns (line, how many quote lines it stands for). Quantities and charges add up; the recurring discount is
+    the quantity-weighted average when the parts differ."""
+    groups: dict[tuple, list[QuoteLine]] = {}
+    for ln in lines:
+        groups.setdefault((ln.revenue_type.lower(), norm(ln.name), ln.start, ln.end, ln.currency), []).append(ln)
+    out = []
+    for parts in groups.values():
+        if len(parts) == 1:
+            out.append((parts[0], 1))
+            continue
+        first, qty = parts[0], sum((p.quantity for p in parts), Decimal(0))
+        same = lambda attr: len({getattr(p, attr) for p in parts}) == 1  # noqa: E731
+        disc = None
+        if all(p.recurring_discount is not None for p in parts):
+            disc = first.recurring_discount if same("recurring_discount") or not qty else \
+                (sum(p.recurring_discount * p.quantity for p in parts) / qty).quantize(Decimal("0.01"))
+        out.append((QuoteLine(
+            name=first.name, revenue_type=first.revenue_type, details=first.details,
+            discount_pct=first.discount_pct if same("discount_pct") else Decimal(0), quantity=qty,
+            start=first.start, end=first.end, expected_brv=sum((p.expected_brv for p in parts), Decimal(0)),
+            expected_erv=sum((p.expected_erv for p in parts), Decimal(0)),
+            total_charge=sum((p.total_charge for p in parts), Decimal(0)), currency=first.currency,
+            acv=sum((p.acv for p in parts), Decimal(0)), sentry=first.sentry,
+            status=first.status, list_price=first.list_price if same("list_price") else None,
+            recurring_discount=disc,
+            effective_price=first.effective_price if same("effective_price") else None), len(parts)))
+    return out
+
+
+def product_key(name: str) -> str:
+    """A product's name without its licence suffix and marketplace markers, to compare a quote with a deal's lines:
+    "Sentry Storage Analyzer for TSOM (Port) - MZ : port : Perp" -> "sentry storage analyzer for tsom (port)"."""
+    n = norm(name).split(" : ", 1)[0]
+    n = re.sub(r"\s+-\s+mz\b", "", n)
+    return re.sub(r"\s+", " ", n).strip(" -")

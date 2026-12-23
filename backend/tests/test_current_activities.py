@@ -104,7 +104,9 @@ def test_whats_new(client, ref):
     moves = [e for e in d["events"] if e["kind"] == "stage_changed" and e["title"] == "WN – BHOM bundle"]
     assert {m["outcome"] for m in moves} == {"moved", "won"} and moves[0]["detail"] == "Demo → Won"
     assert [e["at"] for e in d["events"]] == sorted((e["at"] for e in d["events"]), reverse=True)
-    assert any(o["title"] == "WN – BHOM bundle" for o in d["new_opportunities"])
+    assert ("opportunity_created", "WN – BHOM bundle") in kinds
+    tcv = [float(o["amount"]) for o in d["new_opportunities"]]  # the largest new deals, largest first
+    assert len(tcv) <= 8 and tcv == sorted(tcv, reverse=True)
 
     # brand filter: the Sentry deal disappears under MetricsHub, accounts stay
     mh = client.get("/api/dashboard/whats-new", params={"days": 30, "brand_id": ref["brands"]["METRICSHUB"]}).json()
