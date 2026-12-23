@@ -18,11 +18,11 @@ export function useTechCatalog() {
 
 const STATUS: Record<AccountTechnology['status'], { label: string; color: string; info: string }> = {
   confirmed: { label: 'Confirmed', color: 'teal', info: 'Confirmed by a user.' },
-  detected: { label: 'Detected', color: 'blue', info: 'Licence, deal referred by the platform, or found on the website.' },
+  detected: { label: 'Detected', color: 'blue', info: 'BMC install base, licence, deal referred by the platform, or found on the website.' },
   mentioned: { label: 'Mentioned', color: 'gray', info: 'Only named in notes or deals: worth asking, not proof.' },
   rejected: { label: 'Not used', color: 'red', info: 'Marked as not used: hidden from lists and filters.' },
 }
-const SOURCE: Record<string, string> = { licence: 'Licence', deal: 'Deal', website: 'Website', mention: 'Mentioned in' }
+const SOURCE: Record<string, string> = { install_base: 'BMC install base', licence: 'Licence', deal: 'Deal', website: 'Website', mention: 'Mentioned in' }
 
 /** Short platform names for list rows. */
 export function TechBadges({ keys, max = 3 }: { keys?: string[]; max?: number }) {

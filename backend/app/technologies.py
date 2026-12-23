@@ -2,6 +2,7 @@
 
 Evidence, strongest first:
   manual    a user confirmed the platform, or marked it as not used (which hides every other piece of evidence)
+  install_base  a subscription in BMC's install base (Sentry products for TrueSight, BMC Helix OnPrem or SaaS)
   licence   a licence line (BMC MarketZone: Sentry products for TrueSight or BMC Helix)
   deal      an opportunity referred by a platform partner (Datadog, BMC Helix, Splunk...)
   website   a monitoring script or cookie on the account's public website (real-user monitoring agents)
@@ -28,7 +29,17 @@ import httpx
 from sqlalchemy import and_, exists, false, func, or_, select
 from sqlalchemy.orm import Session
 
-from .models import Account, AccountTechnology, Activity, Contact, Entitlement, Inquiry, Opportunity, Stage
+from .models import (
+    Account,
+    AccountTechnology,
+    Activity,
+    Contact,
+    Entitlement,
+    Inquiry,
+    InstallBaseLine,
+    Opportunity,
+    Stage,
+)
 
 log = logging.getLogger("crm.technologies")
 
@@ -91,7 +102,9 @@ CATALOG: tuple[Tech, ...] = (
 )
 BY_KEY = {t.key: t for t in CATALOG}
 _RX = {t.key: re.compile(t.text, re.I) for t in CATALOG if t.text}
-STRONG_SOURCES = ("manual", "licence", "deal", "website")
+BMC_PARTNER = r"\bbmc\b|" + "|".join(t.text for t in CATALOG if t.key.startswith("bmc") and t.text)
+NAMED_BMC = ("bmc_helix", "bmc_truesight")
+STRONG_SOURCES = ("manual", "install_base", "licence", "deal", "website")
 
 
 def pg_regex(pattern: str) -> str:
@@ -151,7 +164,10 @@ def _deal_evidence(db: Session, ids: list[int]) -> dict[int, dict[str, list[Evid
                       .where(Opportunity.account_id.in_(ids))
                       .order_by(Opportunity.created_at.desc())).all()
     for acc_id, opp_id, title, platform_name, stage, created in rows:
-        for k in match_text(platform_name):
+        keys = match_text(platform_name)
+        if any(k.startswith("bmc") for k in keys):  # "BMC Software (BMC Helix)" refers TrueSight customers too
+            keys = [k for k in keys if not k.startswith("bmc")] + ["bmc"]
+        for k in keys:
             out[acc_id][k].append(Evidence("deal", f"{title} ({stage}), referred by {platform_name}",
                                            f"/opportunities/{opp_id}", created))
     return out
@@ -184,6 +200,34 @@ def _mention_evidence(db: Session, acc_id: int) -> dict[str, list[Evidence]]:
     return out
 
 
+def _install_base_keys(ln) -> list[str]:
+    keys = [k for k in match_text(f"{ln.product_name} {ln.marketing_name or ''}") if k.startswith("bmc")]
+    if (ln.family_code or "").upper().endswith("SAAS") and "bmc_helix" not in keys:
+        keys.append("bmc_helix")
+    return keys or ["bmc"]
+
+
+def _install_base_evidence(db: Session, ids: list[int]) -> dict[int, dict[str, list[Evidence]]]:
+    """BMC's install base: each active subscription line names the BMC platform it runs on."""
+    from .install_base import active_lines, platform_of
+
+    out: dict[int, dict[str, list[Evidence]]] = collections.defaultdict(lambda: collections.defaultdict(list))
+    grouped: dict[tuple[int, str], list] = collections.defaultdict(list)
+    for ln in active_lines(db, ids):
+        for k in _install_base_keys(ln):
+            grouped[(ln.account_id, k)].append(ln)
+    named = {acc for acc, k in grouped if k != "bmc"}
+    for (acc_id, key), lines in grouped.items():
+        if key == "bmc" and acc_id in named:
+            continue  # the account's other subscriptions name the BMC platform already
+        names = sorted({x.product_name for x in lines})
+        end = max((x.subscription_end for x in lines if x.subscription_end), default=None)
+        detail = names[0] + (f" (+{len(names) - 1} more)" if len(names) > 1 else "")
+        detail += f" · {', '.join(sorted({platform_of(x) for x in lines}))}" + (f", until {end:%d %b %Y}" if end else "")
+        out[acc_id][key].append(Evidence("install_base", detail, f"/accounts/{acc_id}?tab=licences", end))
+    return out
+
+
 def _stored(db: Session, ids: list[int]) -> dict[int, list[AccountTechnology]]:
     out: dict[int, list[AccountTechnology]] = collections.defaultdict(list)
     for r in db.scalars(select(AccountTechnology).where(AccountTechnology.account_id.in_(ids))):
@@ -196,19 +240,24 @@ def bulk_keys(db: Session, ids: list[int]) -> dict[int, list[str]]:
     if not ids:
         return {}
     lic, deals, stored = _licence_evidence(db, ids), _deal_evidence(db, ids), _stored(db, ids)
+    installed = _install_base_evidence(db, ids)
     out = {}
     for i in ids:
         rejected = {r.technology for r in stored.get(i, []) if r.status == "rejected"}
-        keys = set(lic.get(i, {})) | set(deals.get(i, {})) | {r.technology for r in stored.get(i, [])}
-        out[i] = sorted(keys - rejected, key=lambda k: list(BY_KEY).index(k) if k in BY_KEY else 999)
+        keys = set(lic.get(i, {})) | set(deals.get(i, {})) | set(installed.get(i, {})) | \
+            {r.technology for r in stored.get(i, [])}
+        keys -= rejected
+        if keys & set(NAMED_BMC):
+            keys.discard("bmc")  # another source names the BMC platform
+        out[i] = sorted(keys, key=lambda k: list(BY_KEY).index(k) if k in BY_KEY else 999)
     return out
 
 
 def account_technologies(db: Session, acc: Account) -> list[dict]:
     """Every platform with its evidence, for the account page."""
     ev: dict[str, list[Evidence]] = collections.defaultdict(list)
-    for src in (_licence_evidence(db, [acc.id]).get(acc.id, {}), _deal_evidence(db, [acc.id]).get(acc.id, {}),
-                _mention_evidence(db, acc.id)):
+    for src in (_install_base_evidence(db, [acc.id]).get(acc.id, {}), _licence_evidence(db, [acc.id]).get(acc.id, {}),
+                _deal_evidence(db, [acc.id]).get(acc.id, {}), _mention_evidence(db, acc.id)):
         for k, items in src.items():
             ev[k].extend(items)
     manual: dict[str, AccountTechnology] = {}
@@ -217,6 +266,9 @@ def account_technologies(db: Session, acc: Account) -> list[dict]:
             manual[r.technology] = r
         else:
             ev[r.technology].append(Evidence("website", r.detail or "Found on the website", r.url, r.created_at))
+    named = [k for k in NAMED_BMC if k in ev or (k in manual and manual[k].status != "rejected")]
+    if named and "bmc" in ev and "bmc" not in manual:
+        ev[named[0]].extend(ev.pop("bmc"))  # evidence that only says "BMC" backs the platform named elsewhere
     items = []
     for key in sorted(set(ev) | set(manual), key=lambda k: list(BY_KEY).index(k) if k in BY_KEY else 999):
         t = BY_KEY.get(key)
@@ -262,11 +314,26 @@ def uses_filter(keys: Iterable[str]):
                            Entitlement.product_name.op("!~*")(pg_regex(BY_KEY["bmc_helix"].text)),
                            Entitlement.product_name.op("!~*")(pg_regex(BY_KEY["bmc_truesight"].text)))
             parts.append(exists().where(Entitlement.account_id == Account.id, lic))
-        if t.text:
+            live = and_(InstallBaseLine.account_id == Account.id, InstallBaseLine.dropped_at.is_(None),
+                        InstallBaseLine.removed.is_(False),
+                        or_(InstallBaseLine.product_end.is_(None), InstallBaseLine.product_end >= InstallBaseLine.last_seen),
+                        or_(InstallBaseLine.subscription_end.is_(None), InstallBaseLine.subscription_end >= func.current_date()))
+            names = func.concat(InstallBaseLine.product_name, " ", func.coalesce(InstallBaseLine.marketing_name, ""))
+            if t.text:
+                ib = names.op("~*")(pg_regex(t.text))
+                if key == "bmc_helix":
+                    ib = or_(ib, InstallBaseLine.family_code.ilike("%saas"))
+            else:
+                ib = and_(names.op("!~*")(pg_regex(BY_KEY["bmc_helix"].text)),
+                          names.op("!~*")(pg_regex(BY_KEY["bmc_truesight"].text)),
+                          ~InstallBaseLine.family_code.ilike("%saas"))
+            parts.append(exists().where(live, ib))
+        deal_rx = BMC_PARTNER if key == "bmc" else None if key.startswith("bmc") else t.text
+        if deal_rx:  # a deal referred by BMC does not say which BMC platform the customer runs
             platform = Account.__table__.alias("uses_platform")
             parts.append(exists().where(Opportunity.account_id == Account.id,
                                         Opportunity.referring_platform_id == platform.c.id,
-                                        platform.c.name.op("~*")(pg_regex(t.text))))
+                                        platform.c.name.op("~*")(pg_regex(deal_rx))))
         conds.append(and_(or_(*parts), ~rejected))
     return or_(*conds) if conds else false()
 

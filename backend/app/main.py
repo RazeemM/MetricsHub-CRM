@@ -11,8 +11,8 @@ from .config import get_settings
 from .db import SessionLocal
 from .routers import (
     accounts, activities, bmc_quotes, compose, contacts, core, dashboard, email, entitlements, imports, inquiries,
-    insights, mail_connect, marketing, monitoring, opportunities, products, public, quotes, sso, technologies, tracking,
-    views, webforms,
+    insights, install_base, mail_connect, marketing, monitoring, opportunities, products, public, quotes, sso,
+    technologies, tracking, views, webforms,
 )
 from .jobs import scheduler
 from .seed import seed
@@ -88,7 +88,7 @@ async def public_forms_cors(request: Request, call_next):
 
 for r in (core, sso, mail_connect, accounts, contacts, products, bmc_quotes, opportunities, activities, imports,
           dashboard, quotes, entitlements, email, marketing, compose, insights, public, webforms, monitoring, views,
-          tracking, inquiries, technologies):
+          tracking, inquiries, technologies, install_base):
     app.include_router(r.router)
 
 

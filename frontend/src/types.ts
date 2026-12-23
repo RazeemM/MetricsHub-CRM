@@ -55,7 +55,7 @@ export interface TechnologyRef {
   category: string
 }
 export interface TechEvidence {
-  source: 'licence' | 'deal' | 'website' | 'mention'
+  source: 'install_base' | 'licence' | 'deal' | 'website' | 'mention'
   detail: string
   link: string | null
   at: string | null

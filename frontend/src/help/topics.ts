@@ -311,6 +311,7 @@ They stay on the [Dashboard](/) until someone clicks **Resolve** and notes what 
 | **Resellers** | Revenue per reseller over 12 months, growth, customers, renewal rate, lapsed licences and credits. *Quiet* resellers have not invoiced in 6 months. |
 | **Credit memos** | Amounts credited per quarter, per customer and reseller, and licences credited and re-billed repeatedly. |
 | **Cross-sell** | Product families customers usually own together, and which customers are missing one. |
+| **Install base** | BMC's install base: subscriptions ending by quarter, migration targets (Transition products, perpetual licences), and what differs from the CRM's licences. See [BMC install base](help:install-base). |
 | **Observability platforms** | How many accounts and customers use each platform (BMC, Datadog, Splunk…), and the progress of the website check. See [Observability platforms](help:observability-platforms). |
 
 > Work the *Renewals at risk* list every week: open a renewal opportunity for each "no renewal deal" line well before the date.
@@ -326,8 +327,9 @@ Each account page has an **Observability platforms** card, and the [Accounts](/a
 
 | Evidence | Means |
 |---|---|
+| **BMC install base** | A subscription in BMC's install base report names the platform exactly: TrueSight, BMC Helix OnPrem or BMC Helix SaaS. |
 | **Licence** | A BMC MarketZone licence: Sentry products for TrueSight or BMC Helix, so the customer runs that BMC platform. A licence that has ended counts, but less. |
-| **Deal** | An opportunity referred by a platform partner: a deal through Datadog means the customer uses Datadog. |
+| **Deal** | An opportunity referred by a platform partner: a deal through Datadog means the customer uses Datadog. A deal through BMC only says *BMC (TrueSight or Helix)*: the install base or the licences say which. |
 | **Website** | The account's public website loads a monitoring agent (Datadog, New Relic, Dynatrace, AppDynamics, Splunk, Grafana, Elastic, Instana, Azure, AWS…), directly or through Google Tag Manager. |
 | **Mentioned** | The platform is named in a note, activity, deal or current activity. Shown on the account to give you a lead, but not counted in lists, filters or Insights. |
 
@@ -505,6 +507,34 @@ Each quarter BMC sends the *Reseller Fee Report to Sentry Software* (PDF) and a 
 - Customers are matched to accounts by name, ignoring Ltd, Inc, GmbH…; new ones are created as customers, and a different billing company becomes the reseller.
 
 > The reports are BMC-confidential: don't keep copies in shared folders.
+`,
+  },
+  {
+    id: 'install-base',
+    group: 'Data',
+    title: 'BMC install base',
+    summary: "BMC's report of what each customer owns, until when: renewals, migration targets, gaps.",
+    body: `
+BMC's **install base report** ("Sentry Install - <date>.xlsx") lists every active subscription line of the Sentry products sold through BMC: customer and **BMC customer number**, subscription number, product, quantity, licence type (perpetual, on-premises subscription, SaaS), start and end dates, and whether BMC marks the product *Transition* (being phased out). It has **no prices**: the [MarketZone reports](help:marketzone) say what was invoiced, the install base what the customer owns.
+
+## Importing it
+
+An administrator loads it on [Import / export](/import), **BMC install base**:
+
+1. Drop the .xlsx. The report date is read from the file name (or set it).
+2. **Read and review** lists each BMC customer and the account it goes to: *Customer no.* (known from an earlier import), *Same name*, or *New account*. Pick another account where the match is wrong, or clear it to create one.
+3. **Import**. Each import replaces the previous snapshot: a line missing from the new report is marked **dropped**. The customer numbers are kept on the accounts, so the next report matches by number.
+
+A line counts as **ended** when BMC flags it removed, or its product end date is before the report date (a product replaced within a subscription that goes on). BMC's "1 Jan 1900" order dates are treated as unknown.
+
+## Where it shows
+
+- **Account → Licences**: a *BMC install base* card with the customer number(s) and each subscription's lines, statuses, partner and renewal.
+- **Observability platforms**: the install base names the BMC platform exactly (TrueSight, BMC Helix OnPrem, BMC Helix SaaS).
+- **Renewals**: 60 days before a subscription ends, its account gets a renewal opportunity (*Renewal <month> (BMC subscription)*), unless a MarketZone licence of the same product family ends then too (the MarketZone renewal covers it) or a renewal is already open (the lines are noted on it). The lines have no price: update them from BMC's renewal quote (**Edit → Update from a BMC quote**). Perpetual licences are not renewed, their support is. This runs every day and after each import.
+- **[Insights → Install base](/insights?tab=installbase)**: subscriptions ending by quarter, **migration targets** (customers on Transition products or perpetual licences, with BMC's projected obsolete dates), and the comparison with the CRM: owned according to BMC but no licence in the CRM, active in the CRM but not in the install base, and lines dropped since the last report. BMC's Sentry SKU list is there too.
+
+> Load each new install base report when BMC sends it: the dropped lines and the "not in the install base" list are your early churn signals.
 `,
   },
   {

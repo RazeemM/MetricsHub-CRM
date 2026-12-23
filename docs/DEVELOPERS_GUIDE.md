@@ -60,7 +60,7 @@ worker runs each job:
 
 | Job | Every | Does |
 |---|---|---|
-| `renewals` | 6 hours | Prunes old website events, closes lapsed licences that were renewed, opens renewal opportunities 60 days ahead, sends renewal notices. |
+| `renewals` | 6 hours | Prunes old website events, closes lapsed licences that were renewed, opens renewal opportunities 60 days ahead (MarketZone licences, then BMC install base subscriptions not covered by them), sends renewal notices. |
 | `campaigns` | 30 seconds | Sends the next batch of queued campaign email, within `CRM_BULK_RATE_PER_MINUTE`. |
 | `technologies` | 60 seconds | Checks the websites of accounts *waiting* for a check (`accounts.tech_check_pending`), 20 at a time: every account once after the upgrade, then each new account, an account whose website or domain changes, or all of them after an administrator's "Check websites". Nothing is re-checked on a schedule. |
 
@@ -130,6 +130,7 @@ docs/                      this guide
 | `tracking.py`, `assets/tracker.js` | Website tracking code, visitors and events, retention. |
 | `mzd_report.py` | Reader for BMC MarketZone reseller fee reports (Detail .xlsx and PDF), with total cross-checks. |
 | `entitlements.py` | Licences: report import, holdings per product, renewal notices, lapsed licences. |
+| `install_base.py` | BMC install base report: reader (Install and SKU list sheets), snapshot import with customer-number matching (`bmc_customers`, `install_base_lines`, `install_base_imports`, `bmc_skus`), line status (active, ended, removed, expired, dropped), renewal opportunities from end dates, comparison with licences, migration targets. |
 | `renewal_deals.py` | Renewal opportunities opened from licences before they renew. |
 | `product_families.py`, `regions.py` | Product family names across product renames; countries to regions. |
 | `insights.py` | Analytics behind the Insights page. |
@@ -153,6 +154,7 @@ docs/                      this guide
 | `dashboard.py`, `insights.py`, `views.py` | Dashboard (including `/whats-new`, the activity feed), Insights, saved views |
 | `imports.py` | Excel/CSV import and export, Freshsales and BMC Helix migrations |
 | `entitlements.py` | Licences, MarketZone import, lapsed licences, renewal opportunities, notifications |
+| `install_base.py` | `/api/install-base/*` (import with review, summary, compare, migration, skus, imports, renewal-opportunities) and `/api/accounts/{id}/install-base` |
 | `email.py`, `compose.py`, `mail_connect.py` | Mail settings and tests, templates, campaigns, writing an email, Microsoft 365 connection and sender |
 | `marketing.py` | Mailing lists and audiences |
 | `webforms.py`, `public.py`, `tracking.py` | Website forms (admin and public endpoints), tracking |

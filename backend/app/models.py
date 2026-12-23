@@ -736,3 +736,96 @@ class MailConnection(Base):
 
 Index("uq_accounts_external", Account.external_source, Account.external_id, unique=True)
 Index("uq_opportunities_external", Opportunity.external_source, Opportunity.external_id, unique=True)
+
+
+# ---------------------------------------------------------------- BMC install base (see install_base.py)
+class BmcCustomer(Base):
+    """A BMC customer number (CSN) and the account it belongs to: an account can have several (subsidiaries)."""
+
+    __tablename__ = "bmc_customers"
+    csn: Mapped[str] = mapped_column(String(40), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(255))  # as BMC names it
+    country: Mapped[str | None] = mapped_column(String(80))
+    geo: Mapped[str | None] = mapped_column(String(40))
+    industry: Mapped[str | None] = mapped_column(String(120))
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                    onupdate=func.now())
+    account: Mapped[Account] = relationship()
+
+
+class InstallBaseImport(Base):
+    __tablename__ = "install_base_imports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    report_date: Mapped[dt.date] = mapped_column(Date, index=True)
+    rows: Mapped[int] = mapped_column(Integer, default=0)
+    customers: Mapped[int] = mapped_column(Integer, default=0)
+    subscriptions: Mapped[int] = mapped_column(Integer, default=0)
+    created: Mapped[int] = mapped_column(Integer, default=0)
+    updated: Mapped[int] = mapped_column(Integer, default=0)
+    dropped: Mapped[int] = mapped_column(Integer, default=0)
+    accounts_created: Mapped[int] = mapped_column(Integer, default=0)
+    skus: Mapped[int] = mapped_column(Integer, default=0)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class InstallBaseLine(Base):
+    """One product line of a customer's BMC subscription, from BMC's install base report (no prices)."""
+
+    __tablename__ = "install_base_lines"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    csn: Mapped[str] = mapped_column(String(40), index=True)
+    line_key: Mapped[str] = mapped_column(String(160), unique=True)  # the rate plan charge number
+    subscription_number: Mapped[str | None] = mapped_column(String(40), index=True)
+    charge_number: Mapped[str | None] = mapped_column(String(40))
+    product_sku: Mapped[str | None] = mapped_column(String(40))
+    product_name: Mapped[str] = mapped_column(String(255))
+    marketing_name: Mapped[str | None] = mapped_column(String(255))
+    rate_plan_name: Mapped[str | None] = mapped_column(String(255))  # "... - MZ : resource unit : OPS"
+    product_status: Mapped[str | None] = mapped_column(String(30))  # AVAILABLE, TRANSITION, SUPPORT ONLY
+    family_code: Mapped[str | None] = mapped_column(String(40))  # ITOM ON PREM, ITOM SAAS
+    revenue_type: Mapped[str | None] = mapped_column(String(20))  # License, Support, SaaS
+    service_type: Mapped[str | None] = mapped_column(String(20))  # Perpetual, OPS, SaaS
+    license_type: Mapped[str | None] = mapped_column(String(30))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    subscription_start: Mapped[dt.date | None] = mapped_column(Date)
+    subscription_end: Mapped[dt.date | None] = mapped_column(Date, index=True)
+    product_end: Mapped[dt.date | None] = mapped_column(Date)
+    order_date: Mapped[dt.date | None] = mapped_column(Date)  # none where BMC has a 1900 placeholder
+    removed: Mapped[bool] = mapped_column(Boolean, default=False)
+    tier: Mapped[str | None] = mapped_column(String(40))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    agreement_number: Mapped[str | None] = mapped_column(String(40))
+    agreement_name: Mapped[str | None] = mapped_column(String(255))
+    partner_hint: Mapped[str | None] = mapped_column(String(120))  # from the agreement name, often cut short
+    country: Mapped[str | None] = mapped_column(String(80))
+    geo: Mapped[str | None] = mapped_column(String(40))
+    industry: Mapped[str | None] = mapped_column(String(120))
+    first_seen: Mapped[dt.date] = mapped_column(Date)  # report dates
+    last_seen: Mapped[dt.date] = mapped_column(Date)
+    dropped_at: Mapped[dt.date | None] = mapped_column(Date)  # missing from a later report
+    renewal_opportunity_id: Mapped[int | None] = mapped_column(ForeignKey("opportunities.id", ondelete="SET NULL"))
+    account: Mapped[Account] = relationship()
+
+
+class BmcSku(Base):
+    """BMC's catalogue of Sentry SKUs (the install base report's SKU list)."""
+
+    __tablename__ = "bmc_skus"
+    smart_number: Mapped[str] = mapped_column(String(40), primary_key=True)  # marketing schedule smart number
+    product_smart_number: Mapped[str | None] = mapped_column(String(40))
+    product_name: Mapped[str] = mapped_column(String(255))
+    marketing_name: Mapped[str | None] = mapped_column(String(255))
+    product_line: Mapped[str | None] = mapped_column(String(40))
+    product_family: Mapped[str | None] = mapped_column(String(60))
+    segment: Mapped[str | None] = mapped_column(String(60))
+    sub_segment: Mapped[str | None] = mapped_column(String(60))
+    status: Mapped[str | None] = mapped_column(String(30))
+    schedule_status: Mapped[str | None] = mapped_column(String(30))
+    obsolete_on: Mapped[dt.date | None] = mapped_column(Date)  # projected obsolete date (POD)
+    code: Mapped[str | None] = mapped_column(String(40))
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                    onupdate=func.now())

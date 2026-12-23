@@ -9,6 +9,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { Activities } from '../components/Activities'
 import { AccountTypeBadge, Field, LifecycleBadge, PageHeader } from '../components/common'
+import { AccountInstallBase } from '../components/InstallBase'
 import { AccountLicences } from '../components/Licences'
 import { AccountTechnologiesCard } from '../components/Technologies'
 import { AccountFormModal, ContactFormModal } from '../components/forms'
@@ -148,6 +149,7 @@ export default function AccountDetail() {
             </Tabs.List>
             <Tabs.Panel value="licences" pt="sm">
               <AccountLicences accountId={id} />
+              <AccountInstallBase accountId={id} />
             </Tabs.Panel>
             <Tabs.Panel value="contacts" pt="sm">
               {canWrite && (

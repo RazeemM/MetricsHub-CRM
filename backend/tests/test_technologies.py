@@ -102,7 +102,9 @@ def test_account_evidence_check_manual_and_filters(client, ref):
     r = client.get(f"/api/accounts/{acc['id']}/technologies").json()
     items = {i["key"]: i for i in r["items"]}
     assert items["bmc_truesight"]["status"] == "detected" and items["bmc_truesight"]["evidence"][0]["source"] == "licence"
-    assert items["bmc"]["evidence"][0]["strength"] == "medium" and "ended" in items["bmc"]["evidence"][0]["detail"]
+    # a licence naming neither BMC platform backs the platform named elsewhere (TrueSight here)
+    assert "bmc" not in items and any(e["strength"] == "medium" and "ended" in e["detail"]
+                                      for e in items["bmc_truesight"]["evidence"])
     assert items["datadog"]["evidence"][0]["source"] == "deal"
     assert items["zabbix"]["status"] == "mentioned"
 
@@ -137,7 +139,7 @@ def test_account_evidence_check_manual_and_filters(client, ref):
 
     # account list: platforms per row and the filter (strong evidence only, nothing marked not used)
     row = client.get("/api/accounts", params={"q": "Observa"}).json()["items"][0]
-    assert row["technologies"] == ["bmc_truesight", "bmc", "splunk"]
+    assert row["technologies"] == ["bmc_truesight", "splunk"]
     ids = lambda **p: {a["id"] for a in client.get("/api/accounts", params=p).json()["items"]}  # noqa: E731
     assert acc["id"] in ids(technology="bmc_truesight") and acc["id"] in ids(technology="splunk")
     assert acc["id"] not in ids(technology="datadog")  # marked as not used

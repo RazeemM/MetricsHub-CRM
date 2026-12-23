@@ -12,7 +12,7 @@ import sys
 
 from sqlalchemy import text
 
-from . import campaigns, monitoring, renewal_deals, technologies, tracking
+from . import campaigns, install_base, monitoring, renewal_deals, technologies, tracking
 from .config import get_settings
 from .db import SessionLocal, engine
 from .entitlements import auto_close_lapsed, send_renewal_notices
@@ -43,6 +43,11 @@ def run_renewals() -> int:
                      opened.noted)
         if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:id)"), {"id": LOCK_ID}):
             return 0  # the commit released the lock and another worker took it
+        ib = install_base.open_renewal_opportunities(db)  # BMC subscriptions the fee reports do not cover; commits
+        if ib.created or ib.added or ib.noted:
+            log.info("Install base renewals: %s opened, %s added to, %s noted", ib.created, ib.added, ib.noted)
+        if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:id)"), {"id": LOCK_ID}):
+            return 0
         n = send_renewal_notices(db)  # commits, which also releases the lock
         if n:
             log.info("Renewal notices sent for %s account(s)", n)
