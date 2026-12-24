@@ -97,7 +97,17 @@ Email addresses are unique: the CRM refuses a second contact with the same addre
 
 - **Email a contact** from their page (click the address). The message goes from your own mailbox and is logged on the timeline.
 - **Filter the [Contacts](/contacts) list** by lifecycle, role, source, list or audience, tick contacts and **Add to list**, or **Save as audience**.
-`,
+
+
+## Duplicate accounts
+
+The same company sometimes arrives twice with a different spelling ("KraftHeinz" and "Kraft Heinz Company"), from different imports or reports.
+
+- **Accounts → Find duplicates** lists accounts that look like the same company: the same name once accents, punctuation, spaces and legal forms (SA, Ltd, GmbH…) are ignored, very similar names, or the same web domain. **Not a duplicate** stops suggesting a pair.
+- **Merge** on an account (or **Merge into first** in the list) merges another account into it. Pick which value of each differing field to keep, or swap which account survives. Contacts, opportunities, licences, BMC install base, activities, current activities, observability platforms and child accounts all move to the kept account; the other one is deleted and a note records the merge.
+- The merged account's name is remembered: MarketZone reports, the BMC install base and Excel imports that use that spelling go to the kept account from then on.
+
+> A merge cannot be undone: check the two accounts first. The audit log keeps what was merged.`,
   },
   {
     id: 'opportunities',

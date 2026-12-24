@@ -1,7 +1,11 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
+from .. import account_merge
 from .. import technologies as tech
 from ..crud import apply_changes, audit, get_or_404, paginate
 from ..db import get_db
@@ -78,6 +82,66 @@ def list_accounts(
     stmt = stmt.order_by(col.desc().nulls_last() if desc else col.asc().nulls_last(), Account.id)
     items, total = paginate(db, stmt, page, page_size)
     return Page(items=_with_counts(db, items), total=total, page=page, page_size=page_size)
+
+
+class MergeIn(BaseModel):
+    other_id: int  # the account merged into this one, then deleted
+    fields: dict[str, Literal["keep", "drop"]] = {}  # per field: keep this account's value or take the other's
+
+
+class PairIn(BaseModel):
+    other_id: int
+
+
+@router.get("/duplicates")
+def duplicates(account_id: int | None = None, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """Groups of accounts that look like the same company (or, with account_id, those of one account)."""
+    return account_merge.duplicate_groups(db, account_id=account_id)
+
+
+@router.get("/{account_id}/merge-preview")
+def merge_preview(account_id: int, other: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    keep, drop = get_or_404(db, Account, account_id), get_or_404(db, Account, other)
+    if keep.id == drop.id:
+        raise HTTPException(422, "Pick two different accounts")
+    users = {u.id: u.full_name for u in db.scalars(select(User).where(User.id.in_(
+        [x for x in (keep.owner_id, drop.owner_id) if x])))}
+    parents = {a.id: a.name for a in db.scalars(select(Account).where(Account.id.in_(
+        [x for x in (keep.parent_id, drop.parent_id) if x])))}
+
+    def show(a: Account, f: str):
+        v = getattr(a, f)
+        return users.get(v) if f == "owner_id" else parents.get(v) if f == "parent_id" else v
+    return {
+        "keep": {"id": keep.id, "name": keep.name, "counts": account_merge.counts(db, keep.id)},
+        "drop": {"id": drop.id, "name": drop.name, "counts": account_merge.counts(db, drop.id)},
+        "fields": [{"field": f, "keep": show(keep, f), "drop": show(drop, f)} for f in account_merge.FIELDS],
+    }
+
+
+@router.post("/{account_id}/merge", response_model=AccountOut)
+def merge_accounts(account_id: int, data: MergeIn, db: Session = Depends(get_db), user: User = Depends(require_writer)):
+    """Merge another account into this one: everything linked to it moves here, then it is deleted."""
+    keep, drop = get_or_404(db, Account, account_id), get_or_404(db, Account, data.other_id)
+    drop_name = drop.name
+    try:
+        moved = account_merge.merge(db, keep, drop, data.fields, user)
+    except account_merge.MergeError as e:
+        raise HTTPException(422, str(e)) from None
+    audit(db, user, "account", account_id, "merge", {"merged_id": data.other_id, "merged_name": drop_name,
+                                                     "moved": moved, "fields": data.fields})
+    audit(db, user, "account", data.other_id, "merged_into", {"into": account_id, "name": drop_name})
+    db.commit()
+    return _with_counts(db, [get_or_404(db, Account, account_id)])[0]
+
+
+@router.post("/{account_id}/not-duplicate", status_code=204)
+def not_duplicate(account_id: int, data: PairIn, db: Session = Depends(get_db), user: User = Depends(require_writer)):
+    """Two accounts with similar names that are different companies: stop suggesting them as duplicates."""
+    a, b = get_or_404(db, Account, account_id), get_or_404(db, Account, data.other_id)
+    account_merge.not_duplicates(db, a, b)
+    audit(db, user, "account", a.id, "not_duplicate", {"other_id": b.id})
+    db.commit()
 
 
 @router.get("/{account_id}", response_model=AccountOut)

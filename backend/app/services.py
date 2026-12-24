@@ -119,7 +119,9 @@ def find_or_create_account(db: Session, name: str | None, domain: str | None, **
         if acc:
             return acc
     if name:
-        acc = db.scalar(select(Account).where(func.lower(Account.name) == name.strip().lower()).order_by(Account.id))
+        acc = db.scalar(select(Account).where(func.lower(Account.name) == name.strip().lower()).order_by(Account.id)) \
+            or db.scalar(select(Account).where(Account.extra["aka_lower"].contains([name.strip().lower()]))
+                         .order_by(Account.id))  # a name merged into another account
         if acc:
             if domain and not acc.domain:
                 acc.domain = domain.lower()

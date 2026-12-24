@@ -1,12 +1,13 @@
 import { Anchor, Badge, Button, Card, Grid, Group, SimpleGrid, Stack, Table, Tabs, Text } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { modals } from '@mantine/modals'
-import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconEdit, IconGitMerge, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
+import { MergeAccountsModal } from '../components/AccountMerge'
 import { Activities } from '../components/Activities'
 import { AccountTypeBadge, Field, LifecycleBadge, PageHeader } from '../components/common'
 import { AccountInstallBase } from '../components/InstallBase'
@@ -26,6 +27,7 @@ export default function AccountDetail() {
   const [editOpen, edit] = useDisclosure()
   const [contactOpen, contactModal] = useDisclosure()
   const [inquiryOpen, inquiryModal] = useDisclosure()
+  const [mergeOpen, mergeModal] = useDisclosure()
   const { data: acc } = useQuery({ queryKey: ['account', id], queryFn: () => api<Account>(`/accounts/${id}`) })
   const { data: contacts } = useQuery({
     queryKey: ['contacts', { account_id: id }],
@@ -78,6 +80,9 @@ export default function AccountDetail() {
             <>
               <Button variant="default" leftSection={<IconEdit size={16} />} onClick={edit.open}>
                 Edit
+              </Button>
+              <Button variant="default" leftSection={<IconGitMerge size={16} />} onClick={mergeModal.open}>
+                Merge
               </Button>
               <Button component={Link} to={`/opportunities/new?account_id=${id}`} leftSection={<IconPlus size={16} />}>
                 New opportunity
@@ -237,6 +242,7 @@ export default function AccountDetail() {
           </Tabs>
         </Grid.Col>
       </Grid>
+      <MergeAccountsModal opened={mergeOpen} onClose={mergeModal.close} accountId={id} />
       <InquiryFormModal opened={inquiryOpen} onClose={inquiryModal.close} defaults={inquiryDefaults} />
       <AccountFormModal opened={editOpen} onClose={edit.close} account={acc} />
       <ContactFormModal

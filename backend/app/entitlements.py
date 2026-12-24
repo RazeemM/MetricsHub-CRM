@@ -160,6 +160,9 @@ class AccountMatcher:
         self.by_norm: dict[str, Account] = {}
         for a in db.scalars(select(Account).order_by(Account.id)):
             self.by_norm.setdefault(norm_name(a.name), a)
+        for a in db.scalars(select(Account).order_by(Account.id)):  # names of accounts merged into this one
+            for alias in (a.extra or {}).get("aka", []):
+                self.by_norm.setdefault(norm_name(alias), a)
 
     def find(self, name: str) -> Account | None:
         key = norm_name(name)

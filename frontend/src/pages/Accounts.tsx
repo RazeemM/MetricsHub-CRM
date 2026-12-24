@@ -1,12 +1,13 @@
 import { Button, Card, Group, MultiSelect, Table, TextInput } from '@mantine/core'
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
-import { IconDownload, IconPlus, IconSearch } from '@tabler/icons-react'
+import { IconCopy, IconDownload, IconPlus, IconSearch } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, download } from '../api'
 import { useAuth } from '../auth'
 import { AccountTypeBadge, PageHeader, Pager } from '../components/common'
+import { DuplicatesModal } from '../components/AccountMerge'
 import { AccountFormModal } from '../components/forms'
 import { TechBadges, useTechCatalog } from '../components/Technologies'
 import { SortTh, type Sort } from '../components/ui'
@@ -25,6 +26,7 @@ export default function Accounts() {
   const [sort, setSort] = useState<Sort>({ key: 'name', desc: false })
   const [debounced] = useDebouncedValue(q, 250)
   const [opened, { open, close }] = useDisclosure()
+  const [dupOpen, dup] = useDisclosure()
   const params = { q: debounced, account_type: types, technology: techs, sort: sort.key, desc: sort.desc, page, page_size: 50 }
   const th = { sort, onSort: (s: Sort) => { setSort(s); setPage(1) } }
   const { data } = useQuery({
@@ -44,6 +46,11 @@ export default function Accounts() {
             <Button variant="default" leftSection={<IconDownload size={16} />} onClick={() => download('/export/accounts', { q: debounced, account_type: types, technology: techs })}>
               Export
             </Button>
+            {canWrite && (
+              <Button variant="default" leftSection={<IconCopy size={16} />} onClick={dup.open}>
+                Find duplicates
+              </Button>
+            )}
             {canWrite && (
               <Button leftSection={<IconPlus size={16} />} onClick={open}>
                 New account
@@ -104,6 +111,7 @@ export default function Accounts() {
           <Pager page={page} total={data?.total ?? 0} pageSize={50} onChange={setPage} />
         </Group>
       </Card>
+      <DuplicatesModal opened={dupOpen} onClose={dup.close} />
       <AccountFormModal opened={opened} onClose={close} onSaved={(a) => nav(`/accounts/${a.id}`)} />
     </>
   )

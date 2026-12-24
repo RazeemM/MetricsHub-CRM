@@ -130,6 +130,7 @@ docs/                      this guide
 | `tracking.py`, `assets/tracker.js` | Website tracking code, visitors and events, retention. |
 | `mzd_report.py` | Reader for BMC MarketZone reseller fee reports (Detail .xlsx and PDF), with total cross-checks. |
 | `entitlements.py` | Licences: report import, holdings per product, renewal notices, lapsed licences. |
+| `account_merge.py` | Merging accounts (every foreign key to `accounts.id`, found from the metadata, moves to the kept account; the other name goes to `extra.aka`, used by `AccountMatcher` and `find_or_create_account`) and finding likely duplicates (normalised names, similarity within blocks, same domain). |
 | `install_base.py` | BMC install base report: reader (Install and SKU list sheets), snapshot import with customer-number matching (`bmc_customers`, `install_base_lines`, `install_base_imports`, `bmc_skus`), line status (active, ended, removed, expired, dropped), renewal opportunities from end dates, comparison with licences, migration targets. |
 | `renewal_deals.py` | Renewal opportunities opened from licences before they renew. |
 | `product_families.py`, `regions.py` | Product family names across product renames; countries to regions. |
