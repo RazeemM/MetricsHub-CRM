@@ -22,6 +22,12 @@ const STATUS: Record<AccountTechnology['status'], { label: string; color: string
   mentioned: { label: 'Mentioned', color: 'gray', info: 'Only named in notes or deals: worth asking, not proof.' },
   rejected: { label: 'Not used', color: 'red', info: 'Marked as not used: hidden from lists and filters.' },
 }
+/** Mantine's grouped Select data: [{ group, items: [{ value, label }] }] (a flat item with a "group" key crashes it). */
+function groupByCategory(techs: TechnologyRef[]) {
+  const groups = new Map<string, { value: string; label: string }[]>()
+  for (const t of techs) groups.set(t.category, [...(groups.get(t.category) ?? []), { value: t.key, label: t.name }])
+  return [...groups].map(([group, items]) => ({ group, items }))
+}
 const SOURCE: Record<string, string> = { install_base: 'BMC install base', licence: 'Licence', deal: 'Deal', website: 'Website', mention: 'Mentioned in' }
 
 /** Short platform names for list rows. */
@@ -196,7 +202,7 @@ export function AccountTechnologiesCard({ accountId, isPlatform }: { accountId: 
           <Select
             label="Platform"
             searchable
-            data={(catalog ?? []).filter((t) => !known.has(t.key)).map((t) => ({ value: t.key, label: t.name, group: t.category }))}
+            data={groupByCategory((catalog ?? []).filter((t) => !known.has(t.key)))}
             value={addKey}
             onChange={setAddKey}
           />
