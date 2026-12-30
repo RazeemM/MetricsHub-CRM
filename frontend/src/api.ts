@@ -100,3 +100,25 @@ export async function download(path: string, params?: Params) {
   a.click()
   URL.revokeObjectURL(url)
 }
+
+/** Like download(), for a file built from a request body (e.g. a report not saved yet). */
+export async function downloadPost(path: string, body: unknown, params?: Params) {
+  const token = getToken()
+  const res = await fetch(`/api${path}${qs(params)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    const detail = await res.json().then((j) => (typeof j.detail === 'string' ? j.detail : 'Download failed')).catch(() => 'Download failed')
+    throw new ApiError(res.status, detail)
+  }
+  const blob = await res.blob()
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'report'
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}

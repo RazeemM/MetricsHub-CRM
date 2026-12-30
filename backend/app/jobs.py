@@ -12,7 +12,7 @@ import sys
 
 from sqlalchemy import text
 
-from . import campaigns, install_base, monitoring, renewal_deals, technologies, tracking
+from . import campaigns, install_base, monitoring, renewal_deals, reports, technologies, tracking
 from .config import get_settings
 from .db import SessionLocal, engine
 from .entitlements import auto_close_lapsed, send_renewal_notices
@@ -25,6 +25,8 @@ CAMPAIGN_INTERVAL_SECONDS = 30
 TECH_LOCK_ID = 74210603
 TECH_INTERVAL_SECONDS = 60  # only accounts waiting for a check are looked at: nothing is re-checked on a schedule
 TECH_BATCH = 20
+REPORT_LOCK_ID = 74210604
+REPORT_INTERVAL_SECONDS = 120  # scheduled reports go out within two minutes of their time
 
 
 def run_renewals() -> int:
@@ -86,6 +88,22 @@ def run_technology_checks(limit: int = TECH_BATCH) -> int:
             lock_conn.commit()
 
 
+def run_reports() -> int:
+    """Email the scheduled reports that are due."""
+    with engine.connect() as lock_conn:
+        if not lock_conn.scalar(text("SELECT pg_try_advisory_lock(:id)"), {"id": REPORT_LOCK_ID}):
+            return 0
+        try:
+            with SessionLocal() as db:
+                n = reports.run_due(db)
+                if n:
+                    log.info("Sent %s scheduled report(s)", n)
+                return n
+        finally:
+            lock_conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": REPORT_LOCK_ID})
+            lock_conn.commit()
+
+
 async def _loop(job, interval: int, name: str, key: str) -> None:
     await asyncio.sleep(30)  # let the API finish starting
     while True:
@@ -101,13 +119,14 @@ async def scheduler() -> None:
     await asyncio.gather(_loop(run_renewals, INTERVAL_SECONDS, "Renewal check", "renewals"),
                          _loop(run_campaigns, CAMPAIGN_INTERVAL_SECONDS, "Campaign sending", "campaigns"),
                          _loop(run_technology_checks, TECH_INTERVAL_SECONDS, "Website technology check",
-                               "technologies"))
+                               "technologies"),
+                         _loop(run_reports, REPORT_INTERVAL_SECONDS, "Scheduled reports", "reports"))
 
 
 if __name__ == "__main__":
     jobs = {"renewals": run_renewals, "campaigns": run_campaigns,
-            "technologies": lambda: run_technology_checks(limit=100_000)}
+            "technologies": lambda: run_technology_checks(limit=100_000), "reports": run_reports}
     if len(sys.argv) != 2 or sys.argv[1] not in jobs:
-        print("usage: python -m app.jobs renewals|campaigns|technologies", file=sys.stderr)
+        print("usage: python -m app.jobs renewals|campaigns|technologies|reports", file=sys.stderr)
         raise SystemExit(2)
     print(f"Done: {jobs[sys.argv[1]]()}")

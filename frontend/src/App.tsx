@@ -15,6 +15,8 @@ import Help from './pages/Help'
 import EmailTemplates, { EmailTemplateEdit } from './pages/EmailTemplates'
 import ImportPage from './pages/Import'
 import Insights from './pages/Insights'
+import ReportEdit from './pages/ReportEdit'
+import Reports from './pages/Reports'
 import Login, { SsoCallback } from './pages/Login'
 import MarketingOverview, { AudienceDetail, Audiences } from './pages/Marketing'
 import MailingLists, { MailingListDetail } from './pages/MailingLists'
@@ -57,6 +59,8 @@ export default function App() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/pipeline" element={<PipelineBoard />} />
         <Route path="/insights" element={<Insights />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/reports/:id" element={<ReportEdit />} />
         <Route path="/opportunities" element={<Opportunities />} />
         <Route path="/opportunities/new" element={<OpportunityEdit />} />
         <Route path="/opportunities/:id" element={<OpportunityDetail />} />

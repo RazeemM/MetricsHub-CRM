@@ -62,9 +62,10 @@ worker runs each job:
 |---|---|---|
 | `renewals` | 6 hours | Prunes old website events, closes lapsed licences that were renewed, opens renewal opportunities 60 days ahead (MarketZone licences, then BMC install base subscriptions not covered by them), sends renewal notices. |
 | `campaigns` | 30 seconds | Sends the next batch of queued campaign email, within `CRM_BULK_RATE_PER_MINUTE`. |
+| `reports` | 2 minutes | Emails the scheduled reports that are due (`reports.next_run_at`), to CRM users only, with PDF and Excel attached. |
 | `technologies` | 60 seconds | Checks the websites of accounts *waiting* for a check (`accounts.tech_check_pending`), 20 at a time: every account once after the upgrade, then each new account, an account whose website or domain changes, or all of them after an administrator's "Check websites". Nothing is re-checked on a schedule. |
 
-To run them from cron instead: `CRM_RUN_SCHEDULER=false` and `python -m app.jobs renewals|campaigns|technologies`.
+To run them from cron instead: `CRM_RUN_SCHEDULER=false` and `python -m app.jobs renewals|campaigns|technologies|reports`.
 
 ### Technology
 
@@ -130,6 +131,7 @@ docs/                      this guide
 | `tracking.py`, `assets/tracker.js` | Website tracking code, visitors and events, retention. |
 | `mzd_report.py` | Reader for BMC MarketZone reseller fee reports (Detail .xlsx and PDF), with total cross-checks. |
 | `entitlements.py` | Licences: report import, holdings per product, renewal notices, lapsed licences. |
+| `reports.py` | Custom reports: section catalogue (`SECTIONS`) and builders returning `Table`s, periods in the report's time zone, HTML (preview, PDF via WeasyPrint, email) and Excel rendering, schedule (`next_run`) and sending (`send`, `run_due`). Add a section: an entry in `SECTIONS` and an `s_<key>(ctx, opts)` function. |
 | `account_merge.py` | Merging accounts (every foreign key to `accounts.id`, found from the metadata, moves to the kept account; the other name goes to `extra.aka`, used by `AccountMatcher` and `find_or_create_account`) and finding likely duplicates (normalised names, similarity within blocks, same domain). |
 | `install_base.py` | BMC install base report: reader (Install and SKU list sheets), snapshot import with customer-number matching (`bmc_customers`, `install_base_lines`, `install_base_imports`, `bmc_skus`), line status (active, ended, removed, expired, dropped), renewal opportunities from end dates, comparison with licences, migration targets. |
 | `renewal_deals.py` | Renewal opportunities opened from licences before they renew. |
@@ -151,6 +153,7 @@ docs/                      this guide
 | `quotes.py` | Quotes, PDFs, quote templates, emailing quotes |
 | `activities.py` | Notes, calls, meetings, tasks (linked to an account, contact, opportunity or current activity) |
 | `technologies.py` | Observability platforms: `/api/technologies` (catalogue, summary, check-all) and `/api/accounts/{id}/technologies` (evidence, check now, confirm / not used) |
+| `reports.py` | `/api/reports` (catalog, CRUD, preview, download PDF/Excel saved or not, send now / test, runs) |
 | `inquiries.py` | Current activities: queries, RFIs and requests that are not deals (`Inquiry` model), summary counts, convert to an opportunity |
 | `dashboard.py`, `insights.py`, `views.py` | Dashboard (including `/whats-new`, the activity feed), Insights, saved views |
 | `imports.py` | Excel/CSV import and export, Freshsales and BMC Helix migrations |

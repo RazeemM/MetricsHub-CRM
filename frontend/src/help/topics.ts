@@ -26,7 +26,7 @@ The CRM tracks the accounts, people and deals of **MetricsHub** and **Sentry Sof
 
 ## Finding your way around
 
-- **The menu** on the left: [Dashboard](/), [Pipeline](/pipeline), [Insights](/insights), [Opportunities](/opportunities), [Current activities](/current-activities), [Accounts](/accounts), [Contacts](/contacts), [Products & pricing](/products), [Quote templates](/quote-templates), **Marketing**, [Import / export](/import), and for administrators [Users](/users) and [System status](/system).
+- **The menu** on the left: [Dashboard](/), [Pipeline](/pipeline), [Insights](/insights), [Reports](/reports), [Opportunities](/opportunities), [Current activities](/current-activities), [Accounts](/accounts), [Contacts](/contacts), [Products & pricing](/products), [Quote templates](/quote-templates), **Marketing**, [Import / export](/import), and for administrators [Users](/users) and [System status](/system).
 - **Search** at the top finds accounts, contacts and deals by name, email (also an earlier address) or domain. Accounts show their licences and next renewal right in the results.
 - **The bell** lists your notifications: licence renewals coming up, website form submissions, and similar.
 - **The moon/sun** switches between dark and light mode.
@@ -353,6 +353,36 @@ Each account page has an **Observability platforms** card, and the [Accounts](/a
 - Only the home page (and its tag-manager containers) is read. Back-end tools such as BMC Helix, SolarWinds or Zabbix are almost never visible on a website: for those, licences, deals and what customers tell you are the evidence.
 
 > When a customer tells you what they run, add it here: it makes the *Uses platform* filter much more reliable.
+`,
+  },
+  {
+    id: 'reports',
+    group: 'Customers and licences',
+    title: 'Reports',
+    summary: 'Build a report from the sections you need; download it or have it emailed on a schedule.',
+    body: `
+[Reports](/reports) lets you put together exactly what you want to see, then **download** it (PDF or Excel) or have it **emailed automatically**.
+
+1. **New report**, or start from *Weekly sales activity*, *Pipeline review* or *Renewals watch*.
+2. Pick the **period** (last 7 days, previous week, previous month, this quarter…), a **brand** and, if you like, **only some people** (their deals, activities, accounts and current activities).
+3. Tick the **sections**, reorder them with the arrows, and set their options:
+
+| Group | Sections |
+|---|---|
+| **Sales activity** | Activity feed (choose which activities: new deals, stage changes, won, lost, quotes, notes, calls, meetings, emails, tasks done, current activities, new accounts and contacts) · Activities per person · Deals won and lost |
+| **Pipeline & forecast** | Open pipeline by stage and by referring platform (value and weighted value) · Deals closing soon · New opportunities · Stalled deals (no activity for N days) |
+| **Renewals & licences** | Licences renewing · BMC subscriptions ending · Lapsed licences · Open renewal opportunities |
+| **Accounts & contacts** | New accounts · New contacts · Open current activities · Observability platforms |
+
+The **preview** on the right updates as you change things. **PDF** and **Excel** (one sheet per section) download it as it stands, saved or not.
+
+## Emailing it
+
+Under **Email it automatically**, choose how often (every day, every weekday, every week on a given day, every month on a given day), the hour and time zone, and who receives it. **Only CRM users** can receive reports. The email shows the first rows of each section, with the full report attached as PDF and Excel. **Send me a test** emails it to you only; **Send now** sends it to its recipients. The *Sent* list shows each email and why one failed (for example email not set up).
+
+Your reports are yours: **Share with everyone** lets colleagues see, download and test them; only you (and administrators) change them.
+
+> Amounts are never added across currencies: totals are shown per currency.
 `,
   },
   {

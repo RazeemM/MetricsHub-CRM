@@ -829,3 +829,44 @@ class BmcSku(Base):
     code: Mapped[str | None] = mapped_column(String(40))
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                     onupdate=func.now())
+
+
+# ---------------------------------------------------------------- custom reports (see reports.py)
+class Report(TimestampMixin, Base):
+    """A saved report: sections, period and filters; optionally emailed to CRM users on a schedule."""
+
+    __tablename__ = "reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    shared: Mapped[bool] = mapped_column(Boolean, default=False)  # everyone can see and run it (only owner edits)
+    period: Mapped[str] = mapped_column(String(30), default="last_7_days")
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("brands.id", ondelete="SET NULL"))
+    owner_ids: Mapped[list] = mapped_column(JSONB, default=list)  # only these people's deals, activities...
+    sections: Mapped[list] = mapped_column(JSONB, default=list)  # [{"key": ..., "options": {...}}]
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    frequency: Mapped[str] = mapped_column(String(16), default="none")  # none, daily, weekdays, weekly, monthly
+    weekday: Mapped[int | None] = mapped_column(Integer)  # 0 = Monday
+    month_day: Mapped[int | None] = mapped_column(Integer)  # 1-31 (the month's last day when shorter)
+    hour: Mapped[int] = mapped_column(Integer, default=8)  # local hour in `timezone`
+    recipient_ids: Mapped[list] = mapped_column(JSONB, default=list)  # CRM users only
+    attach_pdf: Mapped[bool] = mapped_column(Boolean, default=True)
+    attach_xlsx: Mapped[bool] = mapped_column(Boolean, default=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    next_run_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    last_sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    owner: Mapped[User | None] = relationship()
+
+
+class ReportRun(Base):
+    __tablename__ = "report_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"), index=True)
+    trigger: Mapped[str] = mapped_column(String(16))  # schedule, manual, test
+    status: Mapped[str] = mapped_column(String(16))  # sent, failed
+    recipients: Mapped[list] = mapped_column(JSONB, default=list)
+    error: Mapped[str | None] = mapped_column(Text)
+    by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
